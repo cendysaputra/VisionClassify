@@ -226,3 +226,31 @@ def test_every_tta_policy_starts_with_the_plain_image():
         assert len(set(policy)) == len(policy)
     with pytest.raises(ValueError):
         tta_views(batch, "tidak-ada")
+
+
+def test_load_image_caps_large_uploads():
+    from classify import DECODE_MAX_SIDE
+
+    for fmt in ("JPEG", "PNG"):
+        buffer = io.BytesIO()
+        Image.new("RGB", (3000, 1500), (200, 100, 50)).save(buffer, format=fmt)
+        loaded = load_image(buffer.getvalue())
+        assert max(loaded.size) <= DECODE_MAX_SIDE
+        # Aspect ratio is kept, so the centre crop sees the same region.
+        assert abs(loaded.width / loaded.height - 2.0) < 0.05
+
+
+def test_decode_cap_covers_later_resizes():
+    import general
+    from classify import DECODE_MAX_SIDE, PREVIEW_MAX_SIDE
+
+    assert DECODE_MAX_SIDE >= PREVIEW_MAX_SIDE
+    assert DECODE_MAX_SIDE >= general._MAX_SIDE
+
+
+def test_load_image_scales_16_bit_grey():
+    ramp = np.linspace(0, 65535, 64 * 64).reshape(64, 64).astype(np.uint16)
+    loaded = np.asarray(load_image(_png_bytes(Image.fromarray(ramp))))
+    assert loaded.min() == 0 and loaded.max() == 255
+    # Without scaling nearly every pixel clips to white.
+    assert 100 < loaded.mean() < 155

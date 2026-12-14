@@ -27,6 +27,9 @@ CLASS_NAMES: tuple[str, ...] = (
 MODEL_FILENAME = "model_vit_cifar10.onnx"
 MODEL_INPUT_SIZE = 224
 PREVIEW_MAX_SIDE = 512
+# Longest side kept after decoding. Must stay at least PREVIEW_MAX_SIDE and
+# general._MAX_SIDE (768), the largest sizes used after loading.
+DECODE_MAX_SIDE = 1024
 # Limit image pixels
 MAX_IMAGE_PIXELS = 40_000_000
 LOW_CONFIDENCE_THRESHOLD = 0.5
@@ -63,6 +66,20 @@ def model_path(base_dir: Path | None = None) -> Path:
     return root / MODEL_FILENAME
 
 
+def _to_8bit(image: Image.Image) -> Image.Image:
+    """Return a detached 8-bit copy; 16/32-bit grey turns almost white in convert("RGB")."""
+    if image.mode not in ("I", "I;16", "I;16L", "I;16B", "I;16N", "F"):
+        return image.copy()
+    values = np.asarray(image, dtype=np.float32)
+    peak = float(values.max()) if values.size else 0.0
+    if peak > 255:
+        # 16-bit files use the full 0..65535 range; scale anything larger by its peak.
+        values = values * (255.0 / max(65535.0, peak))
+    grey = Image.fromarray(np.clip(values, 0, 255).astype(np.uint8), "L")
+    grey.info = dict(image.info)
+    return grey
+
+
 def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
     """Decode RGB image."""
     if isinstance(source, (bytes, bytearray)):
@@ -73,10 +90,15 @@ def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
         with Image.open(source) as opened:
+            # A 3 MB JPEG can hold 40 MP; decoding it at full size and copying it
+            # three times took about 450 MB, close to Streamlit Cloud's 1 GB with the
+            # General model loaded. JPEG can decode at 1/2 to 1/8 scale directly.
+            opened.draft("RGB", (DECODE_MAX_SIDE, DECODE_MAX_SIDE))
             opened.load()
-            transposed = ImageOps.exif_transpose(opened) or opened
-            rgb = transposed.convert("RGB")
-            image = rgb.copy()
+            image = _to_8bit(opened)
+            image.thumbnail((DECODE_MAX_SIDE, DECODE_MAX_SIDE), Image.Resampling.BICUBIC)
+            ImageOps.exif_transpose(image, in_place=True)
+            image = image.convert("RGB")
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError) as exc:
         raise ImageLoadError(_UNREADABLE) from exc
 
