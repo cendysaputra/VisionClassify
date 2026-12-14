@@ -79,7 +79,7 @@ def selected_mode() -> str:
         required=True,
         width="stretch",
         help=(
-            "CIFAR-10 memakai model ViT-Small ONNX 10 kelas di aplikasi. "
+            "CIFAR-10 memakai model DINOv2 ONNX 10 kelas di aplikasi. "
             "Umum mengenali ratusan benda sehari-hari dan mengunduh model sekali."
         ),
     )
@@ -185,7 +185,7 @@ release_other_model(mode)
 
 uploaded_file = None
 if mode == MODE_CIFAR:
-    st.write("Model ViT-Small ONNX memprediksi objek ke dalam 10 kelas CIFAR-10.")
+    st.write("Model DINOv2 ONNX memprediksi objek ke dalam 10 kelas CIFAR-10.")
     st.caption(
         "Gambar di-crop persegi dari tengah lalu diubah menjadi 224×224 piksel, "
         "jadi objek sebaiknya berada di tengah bingkai."
