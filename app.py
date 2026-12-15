@@ -195,9 +195,12 @@ def upload_widget() -> UploadedFile | None:
 
 
 def show_upload_error(exc: Exception) -> None:
+    """Show an Indonesian error for a failed upload, never a traceback."""
     if isinstance(exc, ImageLoadError):
         st.error(str(exc))
         return
+    # Matched by name so CIFAR-10 mode never imports general.py (and its label
+    # list) just to handle errors. GeneralModelError messages are written for users.
     message = getattr(exc, "args", ("",))
     if exc.__class__.__name__ == "GeneralModelError" and message and message[0]:
         st.error(str(exc))
