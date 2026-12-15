@@ -188,7 +188,8 @@ def upload_widget() -> UploadedFile | None:
     return st.file_uploader(
         "Unggah gambar",
         type=list(UPLOAD_TYPES),
-        help="File JPG, PNG, atau WEBP, maksimal 5 MB.",
+        # Read the limit from .streamlit/config.toml so the note cannot disagree with it.
+        help=f"File JPG, PNG, atau WEBP, maksimal {st.get_option('server.maxUploadSize')} MB.",
         key="unggahan",
     )
 
