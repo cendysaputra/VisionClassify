@@ -245,3 +245,23 @@ def test_general_model_error_message_is_shown_as_written(monkeypatch):
         assert app.error[0].value == "Prediksi mode Umum gagal untuk gambar ini."
     finally:
         st.cache_data.clear()
+
+
+def test_cifar_model_that_fails_to_load_shows_a_retry_message(monkeypatch):
+    import classify
+
+    def broken(path=None):
+        raise RuntimeError("berkas ONNX rusak")
+
+    # app.py imports load_cifar_backend by name on every script run, so the
+    # patched module attribute is what it picks up.
+    monkeypatch.setattr(classify, "load_cifar_backend", broken)
+    st.cache_resource.clear()
+    try:
+        app = _app()
+        assert not app.exception
+        assert "Muat ulang halaman" in app.error[0].value
+        assert "rusak" not in app.error[0].value
+        assert not app.file_uploader
+    finally:
+        st.cache_resource.clear()
