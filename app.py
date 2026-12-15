@@ -1,19 +1,30 @@
 """Streamlit image classifier."""
 
+from __future__ import annotations
+
 from html import escape
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import streamlit as st
 from PIL import Image
 
 from classify import (
     CLASS_NAMES,
+    CifarBackend,
     ImageLoadError,
+    Prediction,
     load_cifar_backend,
     load_image,
     model_path,
     preview_image,
 )
+
+if TYPE_CHECKING:
+    import general
+
+    # load_backend() returns the fixed test backend when GENERAL_MODEL_MOCK is set.
+    GeneralLike = general.GeneralBackend | general._FixedBackend
 
 MODE_CIFAR = "CIFAR-10"
 MODE_UMUM = "Umum"
@@ -46,25 +57,27 @@ def probability_bar_html(label: str, probability: float) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def classify_upload(_model, payload: bytes):
+def classify_upload(_model: CifarBackend, payload: bytes) -> tuple[Image.Image, Prediction]:
     image = load_image(payload)
     return preview_image(image), _model.predict(image)
 
 
 @st.cache_data(show_spinner=False)
-def classify_upload_general(payload: bytes, backend_id: str, _backend):
+def classify_upload_general(
+    payload: bytes, backend_id: str, _backend: GeneralLike
+) -> tuple[Image.Image, Prediction]:
     del backend_id
     image = load_image(payload)
     return preview_image(image), _backend.predict(image)
 
 
 @st.cache_resource
-def get_model():
+def get_model() -> CifarBackend:
     return load_cifar_backend()
 
 
 @st.cache_resource(show_spinner=False)
-def get_general_backend():
+def get_general_backend() -> GeneralLike:
     import general
 
     return general.load_backend()
@@ -111,7 +124,7 @@ def remember_model(active: str) -> None:
 
 def render_prediction(
     preview: Image.Image,
-    prediction,
+    prediction: Prediction,
     *,
     image_note: str,
     heading: str,
