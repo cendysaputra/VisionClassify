@@ -47,7 +47,7 @@ jobs:
           curl -sSL -o data/cifar-10-python.tar.gz https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz
           echo "c58f30108f718f92721af3b95e74349a  data/cifar-10-python.tar.gz" | md5sum -c
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cifar10-archive
           path: data/cifar-10-python.tar.gz
@@ -104,7 +104,7 @@ jobs:
             $FLIP_FLAG \
             --output shards/shard_${{ matrix.shard }}.npz
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cifar10-dinov2-shard-${{ matrix.shard }}
           path: shards/shard_${{ matrix.shard }}.npz
