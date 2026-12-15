@@ -356,3 +356,18 @@ def test_cache_dir_follows_the_environment(tmp_path, monkeypatch):
     assert general.vision_model_path() == tmp_path / general.VISION_FILENAME
     monkeypatch.delenv("GENERAL_MODEL_CACHE")
     assert general.cache_dir().name == "VisionClassify"
+
+
+def test_download_failure_removes_the_partial_file(tmp_path, monkeypatch):
+    class _BrokenResponse(_FakeResponse):
+        def read(self, size=-1):
+            data = super().read(size)
+            if not data:
+                raise TimeoutError("koneksi terputus")
+            return data
+
+    monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _BrokenResponse(b"x" * 5))
+    dest = tmp_path / "model.part"
+    with pytest.raises(general.GeneralModelError, match="tidak dapat diunduh"):
+        general._download("https://example.invalid/model", dest, max_bytes=10)
+    assert not dest.exists()
