@@ -178,3 +178,31 @@ def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch):
         assert not app.file_uploader
     finally:
         st.cache_resource.clear()
+
+
+def test_switching_to_umum_releases_the_cifar_model(monkeypatch):
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
+    st.cache_resource.clear()
+    try:
+        app = _app()
+        assert app.session_state["loaded_model_kind"] == "CIFAR-10"
+        app.segmented_control[0].set_value("Umum")
+        app.run()
+
+        assert not app.exception
+        assert app.session_state["loaded_model_kind"] == "Umum"
+        assert app.file_uploader
+    finally:
+        st.cache_resource.clear()
+
+
+def test_umum_model_failure_shows_its_message_instead_of_an_uploader(monkeypatch):
+    app = _umum_app(monkeypatch, "kadang")
+    try:
+        assert not app.exception
+        assert app.error
+        assert "tidak dikenal" in app.error[0].value
+        assert not app.file_uploader
+        assert "loaded_model_kind" not in app.session_state
+    finally:
+        st.cache_resource.clear()
