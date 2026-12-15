@@ -48,7 +48,8 @@ def ensure_test_batch(root: Path) -> Path:
         archive.unlink()
         raise RuntimeError(f"CIFAR-10 archive MD5 mismatch: {actual_md5} != {CIFAR_MD5}")
     with tarfile.open(archive) as tar:
-        tar.extractall(root)
+        # The "data" filter refuses absolute paths, ".." and links that leave root.
+        tar.extractall(root, filter="data")
     if not test_batch.is_file():
         raise FileNotFoundError(test_batch)
     return test_batch
