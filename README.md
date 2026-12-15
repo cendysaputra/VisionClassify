@@ -146,7 +146,7 @@ The upload limit (5 MB) and theme live in `.streamlit/config.toml`.
 
 * **General mode cannot download the model**: the app needs to reach `huggingface.co` the first time. After one successful download the weights load from the cache folder above.
 * **"Berkas model umum tidak utuh"**: the download finished but its SHA-256 did not match, usually because it was cut off. The partial file is deleted; reload the page to try again.
-* **An upload is rejected as unreadable**: only real JPEG, PNG and WEBP files are opened, whatever their extension, and images far beyond 40 million pixels are refused as possible decompression bombs.
+* **An upload is rejected as unreadable**: only real JPEG, PNG and WEBP files are opened, whatever their extension, and images above 40 million pixels are refused before decoding.
 
 ## Command Line
 
