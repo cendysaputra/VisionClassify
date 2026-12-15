@@ -1,0 +1,15 @@
+# AGENTS.md rule 17: one dependency per pull request, with tests. Dependabot opens a
+# separate pull request per update by default, so no groups are configured.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
