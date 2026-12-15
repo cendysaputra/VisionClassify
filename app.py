@@ -19,6 +19,7 @@ from classify import (
     model_path,
     preview_image,
 )
+from ui import probability_bar_html
 
 if TYPE_CHECKING:
     from streamlit.runtime.uploaded_file_manager import UploadedFile
@@ -45,19 +46,6 @@ def load_css(path: Path) -> None:
         return
     css = path.read_text(encoding="utf-8")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-
-
-def probability_bar_html(label: str, probability: float) -> str:
-    """Render probability bar."""
-    persen = max(0.0, min(100.0, probability * 100))
-    safe = escape(label)
-    return (
-        '<div class="bar-label">'
-        f"<span>{safe}</span><span>{persen:.2f}%</span></div>"
-        '<div class="bar-track" role="progressbar" aria-valuemin="0" '
-        f'aria-valuemax="100" aria-valuenow="{persen:.1f}" aria-label="{safe}">'
-        f'<div class="bar-fill" style="width: {persen:.2f}%;"></div></div>'
-    )
 
 
 @st.cache_data(show_spinner=False)
