@@ -410,3 +410,36 @@ def test_score_embeddings_requires_a_prompt_for_every_label():
     index[-1] = 0
     with pytest.raises(GeneralModelError):
         score_embeddings(prompts[0], prompts, index, nulls)
+
+
+def test_preprocess_center_crops_a_portrait_photo():
+    # Top third red, middle third green, bottom third blue: the 224 px crop of a
+    # 1:3 portrait comes from the middle, so it must be green.
+    image = Image.new("RGB", (100, 300), (255, 0, 0))
+    image.paste(Image.new("RGB", (100, 100), (0, 255, 0)), (0, 100))
+    image.paste(Image.new("RGB", (100, 100), (0, 0, 255)), (0, 200))
+    batch = preprocess_general(image)
+    assert batch.shape == (1, 3, 224, 224)
+    center = batch[0, :, 112, 112] * general.CLIP_STD + general.CLIP_MEAN
+    assert np.allclose(center, (0.0, 1.0, 0.0), atol=0.02)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"embeddings": np.zeros((4, 3), dtype=np.float32)},
+        {"label_index": np.zeros(3, dtype=np.int32)},
+    ],
+    ids=["wrong-dimension", "index-length"],
+)
+def test_load_embedding_pack_checks_embedding_shapes(tmp_path, overrides):
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(_write_pack(tmp_path / "pack.npz", **overrides))
+
+
+def test_load_embedding_pack_rejects_label_indices_outside_the_list(tmp_path):
+    real = load_embedding_pack()
+    index = real["label_index"].copy()
+    index[0] = len(LABELS)
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(_write_pack(tmp_path / "pack.npz", label_index=index))
