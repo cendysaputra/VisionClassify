@@ -1,0 +1,21 @@
+# Tool settings only; the app is run with `streamlit run app.py`, not installed.
+
+[tool.ruff]
+target-version = "py311"
+# The longest existing lines are in scripts whose edits retrigger the model
+# workflows, so the limit fits the code as it is.
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# Scripts put the repository root on sys.path before importing app modules.
+"scripts/*.py" = ["E402"]
+"tests/*.py" = ["E402"]
+# Editing these retriggers the Process GIF and Train CIFAR-10 model workflows
+# (see their `paths`), which commit to the branch. Clean them up together with
+# the next change that has to touch them anyway.
+"scripts/make_process_gif.py" = ["E402", "I001", "UP031", "B905"]
+"scripts/train_cifar10_dinov2.py" = ["E402", "I001", "UP017"]
+"scripts/eval_general.py" = ["E402", "B905"]
