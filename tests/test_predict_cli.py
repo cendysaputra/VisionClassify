@@ -59,3 +59,19 @@ def test_prints_one_line_per_image(tmp_path, backend, capsys):
 def test_unsure_predictions_are_marked():
     line = predict.format_prediction(Path("x.png"), _prediction(confidence=0.3, low=True))
     assert line == "x.png: Kapal (30.00%) [tidak yakin]"
+
+
+def test_top_lists_the_next_guesses(tmp_path, backend, capsys):
+    image = _png(tmp_path / "a.png")
+    assert predict.main([str(image), "--top", "3"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"{image}: Kapal (91.00%)",
+        "  2. Truk (6.00%)",
+        "  3. Mobil (3.00%)",
+    ]
+
+
+def test_top_must_be_positive(tmp_path, backend):
+    with pytest.raises(SystemExit) as exit_info:
+        predict.main([str(_png(tmp_path / "a.png")), "--top", "0"])
+    assert exit_info.value.code == 2
