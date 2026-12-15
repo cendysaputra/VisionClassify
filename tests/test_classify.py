@@ -326,3 +326,29 @@ def test_load_image_refuses_images_over_the_pixel_limit_before_decoding(monkeypa
     small = io.BytesIO()
     Image.new("RGB", (10, 10), "white").save(small, format="PNG")
     assert load_image(small.getvalue()).size == (10, 10)
+
+
+def test_preprocess_shrinks_large_images_before_the_final_resize():
+    # A 1024 px square (the decode cap) is first reduced to PREVIEW_MAX_SIDE, then
+    # to the model size; the result must still be one normalized 224 x 224 batch.
+    batch = preprocess(Image.new("RGB", (1024, 1024), (255, 0, 0)))
+    assert batch.shape == (1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE)
+    assert np.allclose(batch[0, 0], 1.0) and np.allclose(batch[0, 1], -1.0)
+
+
+def test_horizontal_flip_rejects_a_batch_without_four_axes():
+    with pytest.raises(ValueError):
+        horizontal_flip(np.zeros((3, 224, 224), dtype=np.float32))
+
+
+def test_average_probabilities_rejects_non_finite_values():
+    views = np.full((2, len(CLASS_NAMES)), 0.1)
+    views[1, 3] = np.nan
+    with pytest.raises(ValueError):
+        average_probabilities(views)
+
+
+def test_top_indices_handles_empty_input_and_non_positive_k():
+    assert top_indices(np.array([]), 3) == []
+    assert top_indices(np.array([0.2, 0.8]), 0) == []
+    assert top_indices(np.array([0.2, 0.8]), 5) == [1, 0]

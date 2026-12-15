@@ -1,4 +1,5 @@
 import io
+import sys
 
 import numpy as np
 import pytest
@@ -371,3 +372,138 @@ def test_download_failure_removes_the_partial_file(tmp_path, monkeypatch):
     with pytest.raises(general.GeneralModelError, match="tidak dapat diunduh"):
         general._download("https://example.invalid/model", dest, max_bytes=10)
     assert not dest.exists()
+
+
+def _identity_scoring_inputs():
+    count = len(LABELS)
+    width = count + len(NULL_PROMPTS)
+    prompts = np.eye(count, width, dtype=np.float32)
+    nulls = np.zeros((len(NULL_PROMPTS), width), dtype=np.float32)
+    for index in range(len(NULL_PROMPTS)):
+        nulls[index, count + index] = 1
+    return prompts, np.arange(count), nulls
+
+
+def test_score_embeddings_rejects_mismatched_shapes():
+    prompts, index, nulls = _identity_scoring_inputs()
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0][:-1], prompts, index, nulls)
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index[:-1], nulls)
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index, nulls[:, :-1])
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index, nulls[:0])
+
+
+def test_score_embeddings_rejects_non_finite_embeddings():
+    prompts, index, nulls = _identity_scoring_inputs()
+    image = prompts[0].copy()
+    image[1] = np.nan
+    with pytest.raises(GeneralModelError):
+        score_embeddings(image, prompts, index, nulls)
+
+
+def test_score_embeddings_requires_a_prompt_for_every_label():
+    prompts, index, nulls = _identity_scoring_inputs()
+    # Point the last prompt at label 0 too, so the last label gets no score.
+    index = index.copy()
+    index[-1] = 0
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index, nulls)
+
+
+def test_preprocess_center_crops_a_portrait_photo():
+    # Top third red, middle third green, bottom third blue: the 224 px crop of a
+    # 1:3 portrait comes from the middle, so it must be green.
+    image = Image.new("RGB", (100, 300), (255, 0, 0))
+    image.paste(Image.new("RGB", (100, 100), (0, 255, 0)), (0, 100))
+    image.paste(Image.new("RGB", (100, 100), (0, 0, 255)), (0, 200))
+    batch = preprocess_general(image)
+    assert batch.shape == (1, 3, 224, 224)
+    center = batch[0, :, 112, 112] * general.CLIP_STD + general.CLIP_MEAN
+    assert np.allclose(center, (0.0, 1.0, 0.0), atol=0.02)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"embeddings": np.zeros((4, 3), dtype=np.float32)},
+        {"label_index": np.zeros(3, dtype=np.int32)},
+    ],
+    ids=["wrong-dimension", "index-length"],
+)
+def test_load_embedding_pack_checks_embedding_shapes(tmp_path, overrides):
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(_write_pack(tmp_path / "pack.npz", **overrides))
+
+
+def test_load_embedding_pack_rejects_label_indices_outside_the_list(tmp_path):
+    real = load_embedding_pack()
+    index = real["label_index"].copy()
+    index[0] = len(LABELS)
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(_write_pack(tmp_path / "pack.npz", label_index=index))
+
+
+def _fake_onnxruntime(session_factory):
+    import types
+
+    class _Options:
+        pass
+
+    module = types.ModuleType("onnxruntime")
+    module.SessionOptions = _Options
+    module.GraphOptimizationLevel = types.SimpleNamespace(ORT_ENABLE_ALL="all")
+    module.InferenceSession = session_factory
+    return module
+
+
+def _real_backend_setup(monkeypatch, tmp_path, session_factory):
+    monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
+    monkeypatch.setitem(sys.modules, "onnxruntime", _fake_onnxruntime(session_factory))
+    monkeypatch.setattr(general, "ensure_vision_model", lambda: tmp_path / "model.onnx")
+
+
+def test_load_backend_builds_a_cpu_session_on_the_verified_weights(tmp_path, monkeypatch):
+    calls = {}
+
+    class _Input:
+        name = "pixel_values"
+
+    class _Session:
+        def __init__(self, path, sess_options, providers):
+            calls.update(path=path, providers=providers, options=sess_options)
+
+        def get_inputs(self):
+            return [_Input()]
+
+    _real_backend_setup(monkeypatch, tmp_path, _Session)
+    backend = general.load_backend()
+    assert isinstance(backend, general.GeneralBackend)
+    assert calls["path"] == str(tmp_path / "model.onnx")
+    assert calls["providers"] == ["CPUExecutionProvider"]
+    assert calls["options"].inter_op_num_threads == 1
+
+
+def test_load_backend_reports_a_session_that_cannot_be_created(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("bukan model ONNX")
+
+    _real_backend_setup(monkeypatch, tmp_path, broken)
+    with pytest.raises(GeneralModelError, match="tidak dapat dimuat"):
+        general.load_backend()
+
+
+def test_load_backend_reports_a_missing_onnxruntime(monkeypatch):
+    monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
+    # None in sys.modules makes `import onnxruntime` raise ImportError.
+    monkeypatch.setitem(sys.modules, "onnxruntime", None)
+    with pytest.raises(GeneralModelError, match="onnxruntime"):
+        general.load_backend()
+
+
+def test_mock_backend_rejects_an_unknown_kind(monkeypatch):
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "kadang")
+    with pytest.raises(GeneralModelError):
+        general.load_backend()

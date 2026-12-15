@@ -35,7 +35,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Run tests
-        run: pytest
+        run: pytest --cov
 
   lint:
     runs-on: ubuntu-latest
