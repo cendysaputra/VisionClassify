@@ -1,0 +1,26 @@
+# Security
+
+## Reporting a problem
+
+Private vulnerability reporting is not enabled on this repository yet, so please do not put
+exploit details in a public issue. Open an issue that only says you have a security report and
+asks for a private way to send it, and the maintainer will reply there.
+
+## What the app trusts
+
+- **Uploads** are decoded with Pillow, and only as JPEG, PNG or WEBP, whatever the file name
+  says. `classify.load_image` sets Pillow's decompression bomb limit to `MAX_IMAGE_PIXELS`
+  (40 million) and shrinks every image to at most 1024 px before any model sees it. Streamlit
+  caps uploads at 5 MB (`.streamlit/config.toml`).
+- **The CIFAR 10 model** ships in the repository. Its SHA-256 is recorded in
+  `results/model_sha256.txt`, and the Verify model accuracy workflow fails when it changes
+  without new results.
+- **The CLIP model** for General mode is downloaded from Hugging Face at a pinned revision. The
+  app checks its SHA-256 (`general.VISION_SHA256`) before loading it and deletes a partial or
+  mismatched download.
+- **Dependencies** are pinned in `requirements.txt`. CI runs `pip-audit --strict` on them, and
+  Dependabot proposes updates weekly.
+
+## Supported versions
+
+Only the current `main` branch is maintained.
