@@ -1,0 +1,35 @@
+"""Integrity of the General mode label list."""
+
+from __future__ import annotations
+
+from general_labels import CATEGORIES, LABELS, NULL_PROMPTS, labels_by_category, prompt_texts
+
+
+def test_every_label_appears_once_under_its_category():
+    grouped = labels_by_category()
+    assert [title for title, _labels in grouped] == [title for _key, title in CATEGORIES]
+    flattened = [label for _title, labels in grouped for label in labels]
+    assert sorted(label.key for label in flattened) == sorted(label.key for label in LABELS)
+    titles = dict(CATEGORIES)
+    for title, labels in grouped:
+        assert labels, f"category {title} has no labels"
+        assert all(titles[label.category] == title for label in labels)
+
+
+def test_label_names_are_tidy():
+    for label in LABELS:
+        assert label.name_id == label.name_id.strip() and label.name_id
+        assert label.name_id[0].isupper(), label.name_id
+        assert label.name_en == label.name_en.strip() == label.name_en.lower()
+        assert "  " not in label.name_id and "  " not in label.name_en
+    lower_ids = [label.name_id.lower() for label in LABELS]
+    # label_by_id() maps names back to labels, so names must not differ only by case.
+    assert len(lower_ids) == len(set(lower_ids))
+
+
+def test_prompts_are_sentences_and_differ_from_null_prompts():
+    every_prompt = [prompt for label in LABELS for prompt in prompt_texts(label)]
+    assert all(prompt.endswith(".") and prompt == prompt.strip() for prompt in every_prompt)
+    # A label prompt equal to a null prompt would make every match look unsure.
+    assert not set(every_prompt) & set(NULL_PROMPTS)
+    assert len(set(NULL_PROMPTS)) == len(NULL_PROMPTS)

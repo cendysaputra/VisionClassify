@@ -143,3 +143,37 @@ def test_umum_invalid_upload_is_rejected(monkeypatch):
         assert "tidak dapat dibaca" in app.error[0].value
     finally:
         st.cache_resource.clear()
+
+
+def test_switching_back_to_cifar_releases_the_general_model(monkeypatch):
+    app = _umum_app(monkeypatch, "sure")
+    try:
+        assert app.session_state["loaded_model_kind"] == "Umum"
+        app.segmented_control[0].set_value("CIFAR-10")
+        app.run()
+
+        assert not app.exception
+        assert app.session_state["loaded_model_kind"] == "CIFAR-10"
+        footer = " ".join(block.value for block in app.markdown)
+        assert all(name in footer for name in CLASS_NAMES)
+        app.file_uploader[0].upload("objek.png", _png_bytes(), "image/png")
+        app.run()
+        assert not app.exception
+        assert app.expander[0].label == "Semua kelas"
+    finally:
+        st.cache_resource.clear()
+
+
+def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch):
+    import classify
+
+    monkeypatch.setattr(classify, "MODEL_FILENAME", "tidak-ada.onnx")
+    st.cache_resource.clear()
+    try:
+        app = _app()
+        assert not app.exception
+        assert app.error
+        assert "tidak-ada.onnx" in app.error[0].value
+        assert not app.file_uploader
+    finally:
+        st.cache_resource.clear()

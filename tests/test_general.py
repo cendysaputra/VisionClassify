@@ -155,3 +155,59 @@ def test_pack_rejects_mismatched_keys(tmp_path, monkeypatch):
     monkeypatch.setattr(general, "embeddings_path", lambda: path)
     with pytest.raises(GeneralModelError):
         load_embedding_pack()
+
+
+def test_english_name_maps_known_labels_only():
+    assert general.english_name("Rumah") == "house"
+    assert general.english_name("Batu") == "rock"
+    assert general.english_name("Tidak ada") is None
+    assert label_by_id("rumah") is None
+
+
+def test_mock_backend_is_selected_by_environment(monkeypatch):
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
+    backend = general.load_backend()
+    prediction = backend.predict(Image.new("RGB", (8, 8)))
+    assert backend.cache_id == "mock-sure"
+    assert prediction.label == "Rumah" and not prediction.low_confidence
+
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "lain")
+    with pytest.raises(GeneralModelError):
+        general.load_backend()
+
+
+class _Session:
+    def __init__(self, output=None, error: Exception | None = None):
+        self.output = output
+        self.error = error
+        self.calls = []
+
+    def get_inputs(self):
+        return [type("Input", (), {"name": "pixel_values"})()]
+
+    def run(self, names, feeds):
+        self.calls.append((names, {key: value.shape for key, value in feeds.items()}))
+        if self.error is not None:
+            raise self.error
+        return [self.output]
+
+
+def _pack() -> dict[str, np.ndarray]:
+    return load_embedding_pack()
+
+
+def test_general_backend_feeds_one_clip_batch():
+    pack = _pack()
+    rock = int(np.flatnonzero(pack["label_index"] == LABELS.index(_label("rock")))[0])
+    session = _Session(output=pack["embeddings"][rock][np.newaxis, :])
+    backend = general.GeneralBackend(session, pack)
+    prediction = backend.predict(Image.new("RGB", (300, 200), (120, 110, 100)))
+    assert session.calls == [(["image_embeds"], {"pixel_values": (1, 3, 224, 224)})]
+    assert prediction.label == "Batu"
+    assert backend.cache_id == general.BACKEND_ID
+
+
+def test_general_backend_reports_runtime_errors_in_indonesian():
+    backend = general.GeneralBackend(_Session(error=RuntimeError("onnx")), _pack())
+    with pytest.raises(GeneralModelError, match="Prediksi mode Umum gagal"):
+        backend.predict(Image.new("RGB", (64, 64)))

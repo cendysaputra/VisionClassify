@@ -269,3 +269,42 @@ def test_load_image_scales_16_bit_grey():
     assert loaded.min() == 0 and loaded.max() == 255
     # Without scaling nearly every pixel clips to white.
     assert 100 < loaded.mean() < 155
+
+
+class _CifarSession:
+    def __init__(self, logits: np.ndarray):
+        self.logits = logits
+        self.batches = []
+
+    def get_inputs(self):
+        return [type("Input", (), {"name": "pixel_values"})()]
+
+    def get_outputs(self):
+        return [type("Output", (), {"name": "logits"})()]
+
+    def run(self, names, feeds):
+        assert names == ["logits"]
+        batch = feeds["pixel_values"]
+        self.batches.append(batch.shape)
+        return [np.repeat(self.logits[np.newaxis, :], batch.shape[0], axis=0)]
+
+
+def test_cifar_backend_sends_one_view_per_policy_entry():
+    from classify import CifarBackend
+
+    logits = np.zeros(len(CLASS_NAMES), dtype=np.float32)
+    logits[CLASS_NAMES.index("Ship")] = 6.0
+    session = _CifarSession(logits)
+    backend = CifarBackend(session)
+    image = Image.new("RGB", (90, 60), (10, 80, 160))
+
+    single = backend.predict(image, policy="single")
+    flip = backend.predict(image, policy="flip")
+
+    assert session.batches == [
+        (1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE),
+        (2, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE),
+    ]
+    assert single.label == flip.label == "Ship"
+    assert single.confidence == pytest.approx(flip.confidence)
+    assert not single.low_confidence
