@@ -57,7 +57,8 @@ def ensure_cifar100(root: Path) -> Path:
         archive.unlink()
         raise RuntimeError(f"CIFAR-100 archive MD5 mismatch: {actual_md5} != {CIFAR100_MD5}")
     with tarfile.open(archive) as tar:
-        tar.extractall(root)
+        # The "data" filter refuses absolute paths, ".." and links that leave root.
+        tar.extractall(root, filter="data")
     return folder
 
 
