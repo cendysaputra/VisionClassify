@@ -45,5 +45,7 @@ include = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", 
 
 [tool.coverage.report]
 show_missing = true
+# Coverage is 98% after this pull request; fail CI if a change drops it well below.
+fail_under = 95
 skip_covered = true
 exclude_also = ['if __name__ == "__main__":', "if TYPE_CHECKING:"]
