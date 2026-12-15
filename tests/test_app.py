@@ -206,3 +206,42 @@ def test_umum_model_failure_shows_its_message_instead_of_an_uploader(monkeypatch
         assert "loaded_model_kind" not in app.session_state
     finally:
         st.cache_resource.clear()
+
+
+def _upload_with_failing_prediction(monkeypatch, error: Exception) -> AppTest:
+    import classify
+
+    def fail(self, image, policy=classify.TTA_POLICY):
+        raise error
+
+    monkeypatch.setattr(classify.CifarBackend, "predict", fail)
+    st.cache_data.clear()
+    app = _app()
+    # Unique bytes so a cached result from another test cannot hide the failure.
+    payload = _png_bytes() + type(error).__name__.encode()
+    app.file_uploader[0].upload("objek.png", payload, "image/png")
+    app.run()
+    return app
+
+
+def test_unexpected_prediction_error_shows_a_generic_message(monkeypatch):
+    try:
+        app = _upload_with_failing_prediction(monkeypatch, RuntimeError("onnx meledak"))
+        assert not app.exception
+        assert "Prediksi gagal" in app.error[0].value
+        assert "onnx meledak" not in app.error[0].value
+    finally:
+        st.cache_data.clear()
+
+
+def test_general_model_error_message_is_shown_as_written(monkeypatch):
+    import general
+
+    try:
+        app = _upload_with_failing_prediction(
+            monkeypatch, general.GeneralModelError("Prediksi mode Umum gagal untuk gambar ini.")
+        )
+        assert not app.exception
+        assert app.error[0].value == "Prediksi mode Umum gagal untuk gambar ini."
+    finally:
+        st.cache_data.clear()
