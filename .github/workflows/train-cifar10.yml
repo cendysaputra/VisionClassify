@@ -72,7 +72,7 @@ jobs:
       - name: Install extraction dependencies
         run: |
           pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install transformers onnx onnxruntime==1.23.2 numpy==2.2.6 pillow==12.0.0
+          pip install transformers onnx onnxruntime==1.23.2 numpy==2.2.6 pillow==13.0.0
 
       - uses: actions/download-artifact@v4
         with:
@@ -85,18 +85,22 @@ jobs:
           tar xzf data/cifar-10-python.tar.gz -C data
 
       - name: Extract shard features
+        env:
+          INCLUDE_FLIP: ${{ inputs.include_flip }}
+          QUANT_BITS: ${{ inputs.quant_bits || '8' }}
+          QUANT_BLOCK_SIZE: ${{ inputs.quant_block_size || '128' }}
         run: |
           mkdir -p shards
           FLIP_FLAG=""
-          if [ "${{ inputs.include_flip }}" != "false" ]; then
+          if [ "$INCLUDE_FLIP" != "false" ]; then
             FLIP_FLAG="--include-flip"
           fi
           python scripts/train_cifar10_dinov2.py extract \
             --data-dir data \
             --shard-index ${{ matrix.shard }} \
             --num-shards 20 \
-            --quant-bits ${{ inputs.quant_bits || '8' }} \
-            --quant-block-size ${{ inputs.quant_block_size || '128' }} \
+            --quant-bits "$QUANT_BITS" \
+            --quant-block-size "$QUANT_BLOCK_SIZE" \
             $FLIP_FLAG \
             --output shards/shard_${{ matrix.shard }}.npz
 
@@ -142,12 +146,15 @@ jobs:
           merge-multiple: true
 
       - name: Train classifier head and export ONNX
+        env:
+          QUANT_BITS: ${{ inputs.quant_bits || '8' }}
+          QUANT_BLOCK_SIZE: ${{ inputs.quant_block_size || '128' }}
         run: |
           python scripts/train_cifar10_dinov2.py train \
             --data-dir data \
             --shards-dir shards \
-            --quant-bits ${{ inputs.quant_bits || '8' }} \
-            --quant-block-size ${{ inputs.quant_block_size || '128' }} \
+            --quant-bits "$QUANT_BITS" \
+            --quant-block-size "$QUANT_BLOCK_SIZE" \
             --output model_vit_cifar10.onnx \
             --provenance-out results/provenance/train_run.json
 
