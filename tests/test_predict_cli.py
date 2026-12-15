@@ -126,3 +126,11 @@ def test_bad_files_are_reported_and_set_the_exit_code(tmp_path, backend, capsys)
     errors = captured.err.splitlines()
     assert errors[0] == f"{broken}: Gambar tidak dapat dibaca. Gunakan file JPG, PNG, atau WEBP yang valid."
     assert errors[1].startswith(f"{missing}: ")
+
+
+def test_empty_folder_fails_before_loading_a_model(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(predict, "load_backend", lambda mode: pytest.fail("model loaded"))
+    with pytest.raises(SystemExit) as exit_info:
+        predict.main([str(tmp_path)])
+    assert exit_info.value.code == 2
+    assert "tidak ada berkas" in capsys.readouterr().err

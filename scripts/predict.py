@@ -103,11 +103,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    paths = expand_paths(args.images)
+    if not paths:
+        # Checked before loading a model, which can mean a 307 MB download in umum mode.
+        parser.error("tidak ada berkas JPG, PNG, atau WEBP yang ditemukan")
     backend = load_backend(args.mode)
     records = []
     failed = 0
-    for path in expand_paths(args.images):
+    for path in paths:
         try:
             prediction = classify_file(backend, path)
         except (OSError, ImageLoadError) as exc:
