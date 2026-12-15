@@ -130,7 +130,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Run the checks with `pip install -r requirements-dev.txt && pytest && ruff check . && mypy` (CI runs all three, plus `pip-audit` on `requirements.txt`).
+Run the checks with `pip install -r requirements-dev.txt && pytest --cov && ruff check . && mypy` (CI runs all three, plus `pip-audit` on `requirements.txt`). `--cov` prints which lines of the app modules no test reaches and fails below 95%.
 
 ## Configuration
 

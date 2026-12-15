@@ -15,7 +15,7 @@ Python 3.11 matches `runtime.txt` and CI.
 ## Before you push
 
 ```bash
-pytest           # unit and app tests (a few seconds)
+pytest --cov     # unit and app tests, with coverage of the app modules (fails below 95%)
 ruff check .     # lint, same pinned version as CI
 mypy             # types for the app modules and scripts/predict.py
 ```
