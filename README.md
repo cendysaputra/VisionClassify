@@ -164,6 +164,10 @@ Files are decoded exactly like uploads. Unreadable files are reported on stderr 
 
 AI coding agents and people alike: read [AGENTS.md](AGENTS.md) first. Changes go through pull requests, and accuracy numbers come from the verify workflows.
 
+* [CONTRIBUTING.md](CONTRIBUTING.md): setup, checks, and which files start which workflow
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how an upload reaches each model and where results come from
+* [SECURITY.md](SECURITY.md): how to report a security problem
+
 ## License
 
 Released under the [MIT License](LICENSE). The CIFAR 10 model weights are Apache 2.0 (see Source above); the CLIP weights (MIT) are downloaded at runtime from [`Xenova/clip-vit-large-patch14`](https://huggingface.co/Xenova/clip-vit-large-patch14).
