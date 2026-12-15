@@ -332,3 +332,27 @@ def test_load_embedding_pack_never_unpickles_objects(tmp_path):
     path = _write_pack(tmp_path / "pack.npz", keys=np.asarray([object()], dtype=object))
     with pytest.raises(ValueError):
         load_embedding_pack(path)
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [((900, 100), (300, 100)), ((100, 900), (100, 300)), ((300, 100), (300, 100)), ((50, 50), (50, 50))],
+)
+def test_limit_aspect_crops_only_beyond_the_ratio(size, expected):
+    image = Image.new("RGB", size)
+    assert general._limit_aspect(image, 3).size == expected
+
+
+def test_limit_aspect_keeps_the_center_of_a_panorama():
+    image = Image.new("RGB", (900, 100), "black")
+    image.paste(Image.new("RGB", (300, 100), "white"), (300, 0))
+    cropped = general._limit_aspect(image, 3)
+    assert cropped.getextrema() == ((255, 255), (255, 255), (255, 255))
+
+
+def test_cache_dir_follows_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
+    assert general.cache_dir() == tmp_path
+    assert general.vision_model_path() == tmp_path / general.VISION_FILENAME
+    monkeypatch.delenv("GENERAL_MODEL_CACHE")
+    assert general.cache_dir().name == "VisionClassify"
