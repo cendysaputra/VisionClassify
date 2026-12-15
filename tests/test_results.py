@@ -103,3 +103,17 @@ def test_cifar_provenance_belongs_to_the_committed_model():
     assert f"validation accuracy {_percent(train['best_val_accuracy'])}" in README
     assert f"{train['train_images']:,} training images" in README
     assert f"other {train['val_images']:,}" in README
+
+
+def test_general_metrics_describe_the_pinned_clip_weights():
+    import general
+    from general_labels import LABELS
+
+    metrics = _json("general_metrics.json")
+    provenance = json.loads((ROOT / metrics["provenance"]).read_text(encoding="utf-8"))
+    assert metrics["model_sha256"] == provenance["vision_sha256"] == general.VISION_SHA256
+    assert metrics["model_bytes"] == provenance["vision_bytes"] == general.VISION_BYTES
+    assert provenance["vision_url"] == general.VISION_URL
+    # The pinned revision must appear in the download URL, not a moving branch.
+    assert provenance["source_revision"] in general.VISION_URL
+    assert metrics["total_labels"] == len(LABELS)
