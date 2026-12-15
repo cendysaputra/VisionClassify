@@ -132,6 +132,22 @@ streamlit run app.py
 
 Run tests and the linter with `pip install -r requirements-dev.txt && pytest && ruff check .` (CI runs both, plus `pip-audit` on `requirements.txt`).
 
+## Configuration
+
+| Variable | Effect |
+| --- | --- |
+| `GENERAL_MODEL_CACHE` | Folder for the downloaded CLIP weights (307 MB). Defaults to `~/.cache/VisionClassify`. |
+| `GENERAL_MODEL_MOCK` | `sure` or `unsure` makes General mode return a fixed answer without downloading anything; tests use it. |
+| `GENERAL_LIVE` | `1` runs `tests/test_general_live.py` against the real CLIP model. |
+
+The upload limit (5 MB) and theme live in `.streamlit/config.toml`.
+
+## Troubleshooting
+
+* **General mode cannot download the model**: the app needs to reach `huggingface.co` the first time. After one successful download the weights load from the cache folder above.
+* **"Berkas model umum tidak utuh"**: the download finished but its SHA-256 did not match, usually because it was cut off. The partial file is deleted; reload the page to try again.
+* **An upload is rejected as unreadable**: only real JPEG, PNG and WEBP files are opened, whatever their extension, and images far beyond 40 million pixels are refused as possible decompression bombs.
+
 ## Command Line
 
 `scripts/predict.py` runs the same models on files or folders without opening the app:
