@@ -18,3 +18,19 @@ select = ["E", "F", "W", "B", "UP", "I"]
 # the next change that has to touch them anyway.
 "scripts/make_process_gif.py" = ["E402", "I001", "UP031", "B905"]
 "scripts/train_cifar10_dinov2.py" = ["E402", "I001", "UP017"]
+
+[tool.mypy]
+python_version = "3.11"
+# The app and the command line tool. The training and evaluation scripts are
+# left out: editing them retriggers the model workflows (see ruff's note above).
+files = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py"]
+warn_unused_ignores = true
+# Every function in the checked files is annotated; keep it that way.
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+# onnxruntime ships no type information; classify.OnnxSession types what is used.
+module = ["onnxruntime", "onnxruntime.*"]
+ignore_missing_imports = true

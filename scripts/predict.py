@@ -11,11 +11,21 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING, Protocol
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from classify import ImageLoadError, Prediction, load_cifar_backend, load_image  # noqa: E402
+
+if TYPE_CHECKING:
+    from PIL import Image
+
+
+class Backend(Protocol):
+    """What both classify.CifarBackend and the General backends offer."""
+
+    def predict(self, image: Image.Image) -> Prediction: ...
 
 
 def format_prediction(path: Path, prediction: Prediction, top: int = 1) -> str:
@@ -70,12 +80,12 @@ def expand_paths(paths: Sequence[Path]) -> list[Path]:
     return expanded
 
 
-def classify_file(backend, path: Path) -> Prediction:
+def classify_file(backend: Backend, path: Path) -> Prediction:
     """Decode a file exactly as the app decodes an upload, then predict."""
     return backend.predict(load_image(path.read_bytes()))
 
 
-def load_backend(mode: str):
+def load_backend(mode: str) -> Backend:
     """CIFAR-10 uses the bundled ONNX file; Umum downloads CLIP once, like the app."""
     if mode == "umum":
         import general
