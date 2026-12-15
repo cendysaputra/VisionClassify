@@ -93,6 +93,12 @@ def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
         # Only the formats the uploader accepts, so a renamed PSD/FITS/etc. never
         # reaches a decoder the app does not need.
         with Image.open(source, formats=ALLOWED_FORMATS) as opened:
+            # Pillow only raises DecompressionBombError above twice its limit and
+            # merely warns in between, so a 70 MP PNG would still be decoded at full
+            # size. The header already gives the size; refuse before decoding.
+            width, height = opened.size
+            if width * height > MAX_IMAGE_PIXELS:
+                raise ImageLoadError(_UNREADABLE)
             # A 3 MB JPEG can hold 40 MP; decoding it at full size and copying it
             # three times took about 450 MB, close to Streamlit Cloud's 1 GB with the
             # General model loaded. JPEG can decode at 1/2 to 1/8 scale directly.
