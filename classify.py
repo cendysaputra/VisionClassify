@@ -5,8 +5,10 @@ from __future__ import annotations
 import io
 import os
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Protocol
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -46,6 +48,25 @@ _UNREADABLE = "Gambar tidak dapat dibaca. Gunakan file JPG, PNG, atau WEBP yang 
 
 class ImageLoadError(ValueError):
     """Unreadable image error."""
+
+
+class _NodeArg(Protocol):
+    @property
+    def name(self) -> str: ...
+
+
+class OnnxSession(Protocol):
+    """The part of onnxruntime.InferenceSession the backends use.
+
+    Typing against this instead of object lets mypy check the calls, and lets
+    tests pass a small fake without importing onnxruntime.
+    """
+
+    def get_inputs(self) -> Sequence[_NodeArg]: ...
+
+    def get_outputs(self) -> Sequence[_NodeArg]: ...
+
+    def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> Sequence[Any]: ...
 
 
 @dataclass(frozen=True)
@@ -229,7 +250,7 @@ def summarize_prediction(output: np.ndarray) -> Prediction:
 class CifarBackend:
     """ONNX CIFAR-10 backend."""
 
-    def __init__(self, session: object):
+    def __init__(self, session: OnnxSession):
         self._session = session
         self._lock = threading.Lock()
         self._input_name = session.get_inputs()[0].name
