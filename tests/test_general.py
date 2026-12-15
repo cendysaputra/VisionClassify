@@ -371,3 +371,42 @@ def test_download_failure_removes_the_partial_file(tmp_path, monkeypatch):
     with pytest.raises(general.GeneralModelError, match="tidak dapat diunduh"):
         general._download("https://example.invalid/model", dest, max_bytes=10)
     assert not dest.exists()
+
+
+def _identity_scoring_inputs():
+    count = len(LABELS)
+    width = count + len(NULL_PROMPTS)
+    prompts = np.eye(count, width, dtype=np.float32)
+    nulls = np.zeros((len(NULL_PROMPTS), width), dtype=np.float32)
+    for index in range(len(NULL_PROMPTS)):
+        nulls[index, count + index] = 1
+    return prompts, np.arange(count), nulls
+
+
+def test_score_embeddings_rejects_mismatched_shapes():
+    prompts, index, nulls = _identity_scoring_inputs()
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0][:-1], prompts, index, nulls)
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index[:-1], nulls)
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index, nulls[:, :-1])
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index, nulls[:0])
+
+
+def test_score_embeddings_rejects_non_finite_embeddings():
+    prompts, index, nulls = _identity_scoring_inputs()
+    image = prompts[0].copy()
+    image[1] = np.nan
+    with pytest.raises(GeneralModelError):
+        score_embeddings(image, prompts, index, nulls)
+
+
+def test_score_embeddings_requires_a_prompt_for_every_label():
+    prompts, index, nulls = _identity_scoring_inputs()
+    # Point the last prompt at label 0 too, so the last label gets no score.
+    index = index.copy()
+    index[-1] = 0
+    with pytest.raises(GeneralModelError):
+        score_embeddings(prompts[0], prompts, index, nulls)
