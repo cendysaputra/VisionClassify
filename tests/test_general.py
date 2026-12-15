@@ -1,4 +1,5 @@
 import io
+import sys
 
 import numpy as np
 import pytest
@@ -443,3 +444,66 @@ def test_load_embedding_pack_rejects_label_indices_outside_the_list(tmp_path):
     index[0] = len(LABELS)
     with pytest.raises(GeneralModelError):
         load_embedding_pack(_write_pack(tmp_path / "pack.npz", label_index=index))
+
+
+def _fake_onnxruntime(session_factory):
+    import types
+
+    class _Options:
+        pass
+
+    module = types.ModuleType("onnxruntime")
+    module.SessionOptions = _Options
+    module.GraphOptimizationLevel = types.SimpleNamespace(ORT_ENABLE_ALL="all")
+    module.InferenceSession = session_factory
+    return module
+
+
+def _real_backend_setup(monkeypatch, tmp_path, session_factory):
+    monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
+    monkeypatch.setitem(sys.modules, "onnxruntime", _fake_onnxruntime(session_factory))
+    monkeypatch.setattr(general, "ensure_vision_model", lambda: tmp_path / "model.onnx")
+
+
+def test_load_backend_builds_a_cpu_session_on_the_verified_weights(tmp_path, monkeypatch):
+    calls = {}
+
+    class _Input:
+        name = "pixel_values"
+
+    class _Session:
+        def __init__(self, path, sess_options, providers):
+            calls.update(path=path, providers=providers, options=sess_options)
+
+        def get_inputs(self):
+            return [_Input()]
+
+    _real_backend_setup(monkeypatch, tmp_path, _Session)
+    backend = general.load_backend()
+    assert isinstance(backend, general.GeneralBackend)
+    assert calls["path"] == str(tmp_path / "model.onnx")
+    assert calls["providers"] == ["CPUExecutionProvider"]
+    assert calls["options"].inter_op_num_threads == 1
+
+
+def test_load_backend_reports_a_session_that_cannot_be_created(tmp_path, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("bukan model ONNX")
+
+    _real_backend_setup(monkeypatch, tmp_path, broken)
+    with pytest.raises(GeneralModelError, match="tidak dapat dimuat"):
+        general.load_backend()
+
+
+def test_load_backend_reports_a_missing_onnxruntime(monkeypatch):
+    monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
+    # None in sys.modules makes `import onnxruntime` raise ImportError.
+    monkeypatch.setitem(sys.modules, "onnxruntime", None)
+    with pytest.raises(GeneralModelError, match="onnxruntime"):
+        general.load_backend()
+
+
+def test_mock_backend_rejects_an_unknown_kind(monkeypatch):
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "kadang")
+    with pytest.raises(GeneralModelError):
+        general.load_backend()
