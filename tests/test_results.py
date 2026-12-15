@@ -89,3 +89,17 @@ def _class_names() -> tuple[str, ...]:
     from classify import CLASS_NAMES
 
     return CLASS_NAMES
+
+
+def test_cifar_provenance_belongs_to_the_committed_model():
+    metrics = _json("metrics.json")
+    train = json.loads((ROOT / metrics["provenance"]).read_text(encoding="utf-8"))
+    assert train["model_sha256"] == metrics["model_sha256"]
+    # AGENTS.md rule 8: the test split never trains or selects the model.
+    assert train["test_set_used_for_training"] is False
+    assert train["test_set_used_for_selection"] is False
+    assert metrics["test_set_used_for_training"] is False
+    assert metrics["test_set_used_for_selection"] is False
+    assert f"validation accuracy {_percent(train['best_val_accuracy'])}" in README
+    assert f"{train['train_images']:,} training images" in README
+    assert f"other {train['val_images']:,}" in README
