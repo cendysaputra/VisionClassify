@@ -113,3 +113,16 @@ def test_folders_expand_to_their_images(tmp_path, backend, capsys):
     assert predict.main([str(folder)]) == 0
     printed = [line.split(":")[0] for line in capsys.readouterr().out.splitlines()]
     assert printed == [str(folder / "a.png"), str(folder / "b.PNG")]
+
+
+def test_bad_files_are_reported_and_set_the_exit_code(tmp_path, backend, capsys):
+    good = _png(tmp_path / "a.png")
+    broken = tmp_path / "rusak.png"
+    broken.write_bytes(b"bukan gambar")
+    missing = tmp_path / "hilang.jpg"
+    assert predict.main([str(broken), str(good), str(missing)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == [f"{good}: Kapal (91.00%)"]
+    errors = captured.err.splitlines()
+    assert errors[0] == f"{broken}: Gambar tidak dapat dibaca. Gunakan file JPG, PNG, atau WEBP yang valid."
+    assert errors[1].startswith(f"{missing}: ")

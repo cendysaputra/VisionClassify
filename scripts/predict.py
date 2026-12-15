@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from classify import Prediction, load_cifar_backend, load_image  # noqa: E402
+from classify import ImageLoadError, Prediction, load_cifar_backend, load_image  # noqa: E402
 
 
 def format_prediction(path: Path, prediction: Prediction, top: int = 1) -> str:
@@ -106,15 +106,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     backend = load_backend(args.mode)
     records = []
+    failed = 0
     for path in expand_paths(args.images):
-        prediction = classify_file(backend, path)
+        try:
+            prediction = classify_file(backend, path)
+        except (OSError, ImageLoadError) as exc:
+            # Keep going so one bad file in a folder does not hide the other results.
+            failed += 1
+            reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
+            print(f"{path}: {reason}", file=sys.stderr)
+            continue
         if args.json:
             records.append(prediction_record(path, prediction, args.top))
         else:
             print(format_prediction(path, prediction, args.top))
     if args.json:
         print(json.dumps(records, ensure_ascii=False, indent=2))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
