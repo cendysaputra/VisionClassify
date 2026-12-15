@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from classify import Prediction, RankedClass
+from classify import OnnxSession, Prediction, RankedClass
 from general_labels import LABELS, NULL_PROMPTS, label_by_id
 
 VISION_FILENAME = "clip-vit-l14-vision-int8.onnx"
@@ -238,7 +238,7 @@ def load_embedding_pack(path: Path | None = None) -> dict[str, np.ndarray]:
 class GeneralBackend:
     """ONNX CLIP backend."""
 
-    def __init__(self, session: object, pack: dict[str, np.ndarray], cache_id: str = BACKEND_ID):
+    def __init__(self, session: OnnxSession, pack: dict[str, np.ndarray], cache_id: str = BACKEND_ID):
         self._session = session
         self._lock = threading.Lock()
         self._input_name = session.get_inputs()[0].name
