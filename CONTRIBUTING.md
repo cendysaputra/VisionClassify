@@ -15,8 +15,9 @@ Python 3.11 matches `runtime.txt` and CI.
 ## Before you push
 
 ```bash
-pytest           # unit and app tests (about 75, a few seconds)
+pytest           # unit and app tests (a few seconds)
 ruff check .     # lint, same pinned version as CI
+mypy             # types for the app modules and scripts/predict.py
 ```
 
 `GENERAL_LIVE=1 pytest tests/test_general_live.py` downloads the 307 MB CLIP model once and
@@ -26,7 +27,7 @@ checks real photos in General mode. CI runs it in the **Verify General mode** wo
 
 - One topic per pull request (AGENTS.md rule 2), and say in the description what you could
   not check (rule 4).
-- The Tests workflow must be green: `test`, `lint` and `audit` (pip-audit on
+- The Tests workflow must be green: `test`, `lint`, `typecheck` and `audit` (pip-audit on
   `requirements.txt`).
 - Accuracy numbers in the README come only from `results/*.json`, which the verify workflows
   write. `tests/test_results.py` fails if the two disagree.
