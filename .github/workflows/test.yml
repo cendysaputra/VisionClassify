@@ -53,3 +53,19 @@ jobs:
 
       - name: Ruff
         run: ruff check --output-format=github .
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # Checks the pinned app dependencies against the PyPI advisory database.
+      - name: Audit dependencies
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit --requirement requirements.txt --strict
