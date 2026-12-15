@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pickle
 import sys
@@ -20,6 +21,8 @@ import general
 from general_labels import LABELS
 
 CIFAR100_URL = "https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz"
+# Published checksum of the archive above.
+CIFAR100_MD5 = "eb9058c3a382ffc7106e4002c42a8d85"
 CATEGORY_EN = {
     "orang": "People",
     "bangunan": "Buildings",
@@ -33,6 +36,14 @@ CATEGORY_EN = {
 }
 
 
+def _md5(path: Path) -> str:
+    digest = hashlib.md5()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def ensure_cifar100(root: Path) -> Path:
     folder = root / "cifar-100-python"
     if (folder / "test").is_file() and (folder / "meta").is_file():
@@ -41,6 +52,10 @@ def ensure_cifar100(root: Path) -> Path:
     archive = root / "cifar-100-python.tar.gz"
     if not archive.is_file():
         urllib.request.urlretrieve(CIFAR100_URL, archive)
+    actual_md5 = _md5(archive)
+    if actual_md5 != CIFAR100_MD5:
+        archive.unlink()
+        raise RuntimeError(f"CIFAR-100 archive MD5 mismatch: {actual_md5} != {CIFAR100_MD5}")
     with tarfile.open(archive) as tar:
         tar.extractall(root)
     return folder
