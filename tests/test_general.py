@@ -238,3 +238,45 @@ def test_download_writes_a_response_of_the_expected_size(tmp_path, monkeypatch):
     dest = tmp_path / "model.part"
     general._download("https://example.invalid/model", dest, max_bytes=10)
     assert dest.read_bytes() == b"x" * 10
+
+
+def _fake_weights(monkeypatch, tmp_path, payload=b"weights"):
+    import hashlib
+
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
+    monkeypatch.setattr(general, "VISION_SHA256", hashlib.sha256(payload).hexdigest())
+    monkeypatch.setattr(general, "VISION_BYTES", len(payload))
+
+
+def test_ensure_vision_model_reuses_a_verified_cache(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    (tmp_path / general.VISION_FILENAME).write_bytes(b"weights")
+
+    def no_download(*args, **kwargs):
+        raise AssertionError("a verified cache must not be downloaded again")
+
+    monkeypatch.setattr(general, "_download", no_download)
+    assert general.ensure_vision_model() == tmp_path / general.VISION_FILENAME
+
+
+def test_ensure_vision_model_moves_a_good_download_into_place(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
+    path = general.ensure_vision_model()
+    assert path.read_bytes() == b"weights"
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def test_ensure_vision_model_rejects_a_download_with_the_wrong_hash(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"tampered"))
+    with pytest.raises(general.GeneralModelError):
+        general.ensure_vision_model()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_ensure_vision_model_replaces_a_corrupt_cache(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    (tmp_path / general.VISION_FILENAME).write_bytes(b"corrupt")
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
+    assert general.ensure_vision_model().read_bytes() == b"weights"
