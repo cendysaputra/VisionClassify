@@ -1,6 +1,7 @@
-"""Classify image files from the command line with the app's CIFAR-10 model.
+"""Classify image files from the command line with the app's models.
 
     python scripts/predict.py photo.jpg other.png
+    python scripts/predict.py --mode umum --top 5 photo.jpg
 """
 
 from __future__ import annotations
@@ -53,6 +54,15 @@ def classify_file(backend, path: Path) -> Prediction:
     return backend.predict(load_image(path.read_bytes()))
 
 
+def load_backend(mode: str):
+    """CIFAR-10 uses the bundled ONNX file; Umum downloads CLIP once, like the app."""
+    if mode == "umum":
+        import general
+
+        return general.load_backend()
+    return load_cifar_backend()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Klasifikasikan berkas gambar dari terminal.")
     parser.add_argument("images", nargs="+", type=Path, help="Berkas JPG, PNG, atau WEBP.")
@@ -60,12 +70,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--top", type=positive_int, default=1, help="Jumlah tebakan teratas per gambar."
     )
     parser.add_argument("--json", action="store_true", help="Cetak hasil sebagai JSON.")
+    parser.add_argument(
+        "--mode",
+        choices=("cifar", "umum"),
+        default="cifar",
+        help="cifar: 10 kelas CIFAR-10 (bawaan). umum: ratusan label sehari-hari.",
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    backend = load_cifar_backend()
+    backend = load_backend(args.mode)
     records = []
     for path in args.images:
         prediction = classify_file(backend, path)

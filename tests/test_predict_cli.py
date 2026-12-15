@@ -92,3 +92,11 @@ def test_json_output_lists_every_file(tmp_path, backend, capsys):
         "low_confidence": False,
         "top": [{"label": "Kapal", "probability": 0.91}, {"label": "Truk", "probability": 0.06}],
     }
+
+
+def test_umum_mode_uses_the_general_backend(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
+    monkeypatch.setattr(predict, "load_cifar_backend", lambda: pytest.fail("CIFAR-10 loaded"))
+    image = _png(tmp_path / "rumah.png")
+    assert predict.main(["--mode", "umum", str(image)]) == 0
+    assert capsys.readouterr().out.strip() == f"{image}: Rumah (53.00%)"
