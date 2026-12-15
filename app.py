@@ -19,7 +19,7 @@ from classify import (
     model_path,
     preview_image,
 )
-from ui import probability_bar_html
+from ui import cifar_unsure_html, general_unsure_html, probability_bar_html
 
 if TYPE_CHECKING:
     from streamlit.runtime.uploaded_file_manager import UploadedFile
@@ -230,13 +230,7 @@ if mode == MODE_CIFAR:
         except Exception as exc:
             show_upload_error(exc)
         else:
-            unsure = ""
-            if prediction.low_confidence:
-                unsure = (
-                    '<p class="hasil-ragu">Keyakinan model di bawah 50%. '
-                    "Prediksi bisa meleset jika objek tidak di tengah atau bukan "
-                    "salah satu kelas yang dikenali.</p>"
-                )
+            unsure = cifar_unsure_html() if prediction.low_confidence else ""
             render_prediction(
                 preview,
                 prediction,
@@ -295,13 +289,7 @@ else:
             if prediction.low_confidence:
                 headline = "Tidak yakin"
                 english = None
-                unsure = (
-                    '<p class="hasil-ragu">Tidak yakin (not sure). '
-                    "Gambar ini tidak cukup dekat dengan label yang dikenali, "
-                    "atau hampir seri dengan tebakan lain. "
-                    f"Tebakan terdekat: {escape(prediction.label)} "
-                    f"({prediction.confidence:.2%}).</p>"
-                )
+                unsure = general_unsure_html(prediction.label, prediction.confidence)
             else:
                 headline = prediction.label
                 english = general.english_name(prediction.label)
