@@ -1,7 +1,7 @@
 streamlit==1.68.0
 pillow==13.0.0
-numpy==2.2.6
+numpy==2.4.6
 # ONNX inference runtime
 onnxruntime==1.23.2
 # Fix upload middleware
-starlette==1.7.0
+starlette==1.10.0

@@ -26,18 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install onnxruntime==1.23.2 numpy==2.2.6 pillow==13.0.0 matplotlib==3.11.2
+        run: pip install onnxruntime==1.23.2 numpy==2.4.6 pillow==13.0.0 matplotlib==3.11.2
 
       # The archive is fixed (md5 below), so cache it: cs.toronto.edu can stall for
       # many minutes, and a stalled download held the first run of this workflow.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: data/cifar-10-python.tar.gz
           key: cifar-10-python-c58f30108f718f92721af3b95e74349a
