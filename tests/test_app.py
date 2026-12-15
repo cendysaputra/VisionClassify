@@ -162,3 +162,18 @@ def test_switching_back_to_cifar_releases_the_general_model(monkeypatch):
         assert app.expander[0].label == "Semua kelas"
     finally:
         st.cache_resource.clear()
+
+
+def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch):
+    import classify
+
+    monkeypatch.setattr(classify, "MODEL_FILENAME", "tidak-ada.onnx")
+    st.cache_resource.clear()
+    try:
+        app = _app()
+        assert not app.exception
+        assert app.error
+        assert "tidak-ada.onnx" in app.error[0].value
+        assert not app.file_uploader
+    finally:
+        st.cache_resource.clear()
