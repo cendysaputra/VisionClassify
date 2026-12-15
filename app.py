@@ -21,6 +21,8 @@ from classify import (
 )
 
 if TYPE_CHECKING:
+    from streamlit.runtime.uploaded_file_manager import UploadedFile
+
     import general
 
     # load_backend() returns the fixed test backend when GENERAL_MODEL_MOCK is set.
@@ -28,6 +30,8 @@ if TYPE_CHECKING:
 
 MODE_CIFAR = "CIFAR-10"
 MODE_UMUM = "Umum"
+# Extensions offered by the uploader; classify.ALLOWED_FORMATS decodes exactly these.
+UPLOAD_TYPES = ("jpg", "jpeg", "png", "webp")
 
 st.set_page_config(
     page_title="Klasifikasi Gambar",
@@ -179,6 +183,16 @@ def render_footer(class_line: str) -> None:
     )
 
 
+def upload_widget() -> UploadedFile | None:
+    """Uploader shared by both modes, so label, file types and size note stay identical."""
+    return st.file_uploader(
+        "Unggah gambar",
+        type=list(UPLOAD_TYPES),
+        help="File JPG, PNG, atau WEBP, maksimal 5 MB.",
+        key="unggahan",
+    )
+
+
 def show_upload_error(exc: Exception) -> None:
     if isinstance(exc, ImageLoadError):
         st.error(str(exc))
@@ -216,12 +230,7 @@ if mode == MODE_CIFAR:
     else:
         remember_model(MODE_CIFAR)
     if model is not None:
-        uploaded_file = st.file_uploader(
-            "Unggah gambar",
-            type=["jpg", "jpeg", "png", "webp"],
-            help="File JPG, PNG, atau WEBP, maksimal 5 MB.",
-            key="unggahan",
-        )
+        uploaded_file = upload_widget()
     if uploaded_file is not None and model is not None:
         try:
             with st.spinner("Memprediksi kelas objek..."):
@@ -279,12 +288,7 @@ else:
     else:
         remember_model(MODE_UMUM)
     if backend is not None:
-        uploaded_file = st.file_uploader(
-            "Unggah gambar",
-            type=["jpg", "jpeg", "png", "webp"],
-            help="File JPG, PNG, atau WEBP, maksimal 5 MB.",
-            key="unggahan",
-        )
+        uploaded_file = upload_widget()
     if uploaded_file is not None and backend is not None:
         try:
             with st.spinner("Membandingkan gambar dengan label umum..."):
