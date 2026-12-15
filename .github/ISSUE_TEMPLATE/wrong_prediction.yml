@@ -1,0 +1,38 @@
+name: Wrong prediction
+description: A photo gets a clearly wrong label or a wrong "unsure" verdict
+body:
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - CIFAR 10
+        - General
+    validations:
+      required: true
+  - type: textarea
+    id: image
+    attributes:
+      label: Image
+      description: Attach the image if you have the right to share it, or link to it.
+    validations:
+      required: true
+  - type: input
+    id: got
+    attributes:
+      label: What the app said
+      placeholder: Kucing, 62%
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What it should be
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: >-
+        CIFAR 10 mode only knows its 10 classes, so a photo of anything else always gets the
+        nearest of those. Single mistakes are expected; patterns across several images are the
+        most useful reports.
