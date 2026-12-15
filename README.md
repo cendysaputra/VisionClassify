@@ -130,7 +130,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Run tests with `pip install -r requirements-dev.txt && pytest`.
+Run tests and the linter with `pip install -r requirements-dev.txt && pytest && ruff check .` (CI runs both, plus `pip-audit` on `requirements.txt`).
 
 ## Command Line
 
