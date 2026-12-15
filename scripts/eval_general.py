@@ -78,7 +78,7 @@ def load_overlapping_test(root: Path, per_class: int) -> tuple[np.ndarray, np.nd
 
     images, targets = [], []
     counts: dict[int, int] = {}
-    for image, class_id in zip(raw_images, raw_labels):
+    for image, class_id in zip(raw_images, raw_labels, strict=True):
         cid = int(class_id)
         if cid not in mapping or counts.get(cid, 0) >= per_class:
             continue
@@ -102,7 +102,7 @@ def _score_pack(
     cat_total: dict[str, int] = {}
     cat_top1: dict[str, int] = {}
     cat_top5: dict[str, int] = {}
-    for emb, target in zip(image_embeds, targets):
+    for emb, target in zip(image_embeds, targets, strict=True):
         t = int(target)
         sims = prompts @ emb
         scores = np.full(len(LABELS), -np.inf, dtype=np.float32)
