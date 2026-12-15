@@ -31,3 +31,26 @@ def test_general_unsure_note_shows_the_escaped_nearest_guess():
     html = general_unsure_html("Kursi & <meja>", 0.0812)
     assert "Tidak yakin (not sure)" in html
     assert "Kursi &amp; &lt;meja&gt; (8.12%)" in html
+
+
+def test_ranking_html_is_one_labelled_group():
+    from classify import RankedClass
+    from ui import ranking_html
+
+    html = ranking_html("3 kelas teratas", [RankedClass("Kucing", 0.7), RankedClass("Anjing", 0.2)])
+    assert html.count('role="progressbar"') == 2
+    assert html.index("Kucing") < html.index("Anjing")
+    assert 'aria-labelledby="judul-peringkat"' in html
+    assert "\n" not in html
+
+
+def test_result_card_shows_optional_parts_only_when_given():
+    from ui import result_card_html
+
+    plain = result_card_html("Kapal", 0.9123)
+    assert 'role="status"' in plain and "Probabilitas: 91.23%" in plain
+    assert "hasil-en" not in plain and "hasil-ragu" not in plain
+
+    full = result_card_html("Rumah", 0.53, english="house", unsure_html='<p class="hasil-ragu">x</p>')
+    assert '<div class="hasil-en">house</div>' in full
+    assert full.endswith('<p class="hasil-ragu">x</p></div>')

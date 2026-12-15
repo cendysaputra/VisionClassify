@@ -19,7 +19,7 @@ from classify import (
     model_path,
     preview_image,
 )
-from ui import cifar_unsure_html, general_unsure_html, probability_bar_html
+from ui import cifar_unsure_html, general_unsure_html, ranking_html, result_card_html
 
 if TYPE_CHECKING:
     from streamlit.runtime.uploaded_file_manager import UploadedFile
@@ -126,35 +126,16 @@ def render_prediction(
     english: str | None,
     all_scores: bool,
 ) -> None:
-    bars = [
-        f'<div class="judul-peringkat" id="judul-peringkat">{escape(heading)}</div>',
-        '<div role="group" aria-labelledby="judul-peringkat">',
-    ]
-    for item in prediction.ranking[:top_n]:
-        bars.append(probability_bar_html(item.label, item.probability))
-    bars.append("</div>")
-    # Single-line HTML block
-    card = [
-        '<div class="hasil-utama" role="status" aria-live="polite">',
-        '<div class="hasil-label">Hasil prediksi</div>',
-        f'<div class="hasil-kelas">{escape(headline)}</div>',
-    ]
-    if english:
-        card.append(f'<div class="hasil-en">{escape(english)}</div>')
-    card.append(
-        f'<div class="hasil-yakin">Probabilitas: {prediction.confidence:.2%}</div>'
-    )
-    if unsure_html:
-        card.append(unsure_html)
-    card.append("</div>")
+    card = result_card_html(headline, prediction.confidence, english, unsure_html)
+    bars = ranking_html(heading, prediction.ranking[:top_n])
 
     col1, col2 = st.columns([1, 1.3])
     with col1:
         st.image(preview, caption="Gambar yang diunggah", width="stretch")
         st.caption(image_note)
     with col2:
-        st.markdown("".join(card), unsafe_allow_html=True)
-        st.markdown("".join(bars), unsafe_allow_html=True)
+        st.markdown(card, unsafe_allow_html=True)
+        st.markdown(bars, unsafe_allow_html=True)
         if all_scores:
             with st.expander("Semua kelas"):
                 for item in prediction.ranking:
