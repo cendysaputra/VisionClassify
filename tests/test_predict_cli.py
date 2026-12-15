@@ -75,3 +75,20 @@ def test_top_must_be_positive(tmp_path, backend):
     with pytest.raises(SystemExit) as exit_info:
         predict.main([str(_png(tmp_path / "a.png")), "--top", "0"])
     assert exit_info.value.code == 2
+
+
+def test_json_output_lists_every_file(tmp_path, backend, capsys):
+    import json
+
+    first = _png(tmp_path / "a.png")
+    second = _png(tmp_path / "b.png")
+    assert predict.main([str(first), str(second), "--json", "--top", "2"]) == 0
+    records = json.loads(capsys.readouterr().out)
+    assert [record["file"] for record in records] == [str(first), str(second)]
+    assert records[0] == {
+        "file": str(first),
+        "label": "Kapal",
+        "probability": 0.91,
+        "low_confidence": False,
+        "top": [{"label": "Kapal", "probability": 0.91}, {"label": "Truk", "probability": 0.06}],
+    }

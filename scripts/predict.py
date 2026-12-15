@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -26,6 +27,20 @@ def format_prediction(path: Path, prediction: Prediction, top: int = 1) -> str:
     return line
 
 
+def prediction_record(path: Path, prediction: Prediction, top: int = 1) -> dict:
+    """JSON-ready record with the same fields the app shows."""
+    return {
+        "file": str(path),
+        "label": prediction.label,
+        "probability": round(prediction.confidence, 6),
+        "low_confidence": prediction.low_confidence,
+        "top": [
+            {"label": item.label, "probability": round(item.probability, 6)}
+            for item in prediction.ranking[:top]
+        ],
+    }
+
+
 def positive_int(text: str) -> int:
     value = int(text)
     if value < 1:
@@ -44,14 +59,22 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--top", type=positive_int, default=1, help="Jumlah tebakan teratas per gambar."
     )
+    parser.add_argument("--json", action="store_true", help="Cetak hasil sebagai JSON.")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     backend = load_cifar_backend()
+    records = []
     for path in args.images:
-        print(format_prediction(path, classify_file(backend, path), args.top))
+        prediction = classify_file(backend, path)
+        if args.json:
+            records.append(prediction_record(path, prediction, args.top))
+        else:
+            print(format_prediction(path, prediction, args.top))
+    if args.json:
+        print(json.dumps(records, ensure_ascii=False, indent=2))
     return 0
 
 
