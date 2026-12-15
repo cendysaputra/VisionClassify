@@ -1,0 +1,13 @@
+# Every text file in the repository is already LF; keep it that way on Windows checkouts.
+* text=auto eol=lf
+
+# Model weights, embeddings and images: never diff or convert line endings.
+*.onnx binary
+*.npz binary
+*.png binary
+*.jpg binary
+*.gif binary
+
+# Written by the verify workflows, not by hand; collapsed in pull request diffs.
+results/*.json linguist-generated=true
+data/general_label_embeddings.npz linguist-generated=true
