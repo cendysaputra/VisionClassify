@@ -5,8 +5,10 @@ from __future__ import annotations
 import io
 import os
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import IO, Any, Protocol
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -48,6 +50,25 @@ class ImageLoadError(ValueError):
     """Unreadable image error."""
 
 
+class _NodeArg(Protocol):
+    @property
+    def name(self) -> str: ...
+
+
+class OnnxSession(Protocol):
+    """The part of onnxruntime.InferenceSession the backends use.
+
+    Typing against this instead of object lets mypy check the calls, and lets
+    tests pass a small fake without importing onnxruntime.
+    """
+
+    def get_inputs(self) -> Sequence[_NodeArg]: ...
+
+    def get_outputs(self) -> Sequence[_NodeArg]: ...
+
+    def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> Sequence[Any]: ...
+
+
 @dataclass(frozen=True)
 class RankedClass:
     label: str
@@ -81,7 +102,7 @@ def _to_8bit(image: Image.Image) -> Image.Image:
     return grey
 
 
-def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
+def load_image(source: bytes | bytearray | IO[bytes]) -> Image.Image:
     """Decode RGB image."""
     if isinstance(source, (bytes, bytearray)):
         source = io.BytesIO(source)
@@ -93,6 +114,12 @@ def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
         # Only the formats the uploader accepts, so a renamed PSD/FITS/etc. never
         # reaches a decoder the app does not need.
         with Image.open(source, formats=ALLOWED_FORMATS) as opened:
+            # Pillow only raises DecompressionBombError above twice its limit and
+            # merely warns in between, so a 70 MP PNG would still be decoded at full
+            # size. The header already gives the size; refuse before decoding.
+            width, height = opened.size
+            if width * height > MAX_IMAGE_PIXELS:
+                raise ImageLoadError(_UNREADABLE)
             # A 3 MB JPEG can hold 40 MP; decoding it at full size and copying it
             # three times took about 450 MB, close to Streamlit Cloud's 1 GB with the
             # General model loaded. JPEG can decode at 1/2 to 1/8 scale directly.
@@ -223,7 +250,7 @@ def summarize_prediction(output: np.ndarray) -> Prediction:
 class CifarBackend:
     """ONNX CIFAR-10 backend."""
 
-    def __init__(self, session: object):
+    def __init__(self, session: OnnxSession):
         self._session = session
         self._lock = threading.Lock()
         self._input_name = session.get_inputs()[0].name

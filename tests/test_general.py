@@ -1,3 +1,5 @@
+import io
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -211,3 +213,161 @@ def test_general_backend_reports_runtime_errors_in_indonesian():
     backend = general.GeneralBackend(_Session(error=RuntimeError("onnx")), _pack())
     with pytest.raises(GeneralModelError, match="Prediksi mode Umum gagal"):
         backend.predict(Image.new("RGB", (64, 64)))
+
+
+class _FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def test_download_stops_when_the_response_is_larger_than_expected(tmp_path, monkeypatch):
+    monkeypatch.setattr(general, "_DOWNLOAD_CHUNK", 4)
+    monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _FakeResponse(b"x" * 20))
+    dest = tmp_path / "model.part"
+    with pytest.raises(general.GeneralModelError):
+        general._download("https://example.invalid/model", dest, max_bytes=10)
+    assert not dest.exists()
+
+
+def test_download_writes_a_response_of_the_expected_size(tmp_path, monkeypatch):
+    monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _FakeResponse(b"x" * 10))
+    dest = tmp_path / "model.part"
+    general._download("https://example.invalid/model", dest, max_bytes=10)
+    assert dest.read_bytes() == b"x" * 10
+
+
+def _fake_weights(monkeypatch, tmp_path, payload=b"weights"):
+    import hashlib
+
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
+    monkeypatch.setattr(general, "VISION_SHA256", hashlib.sha256(payload).hexdigest())
+    monkeypatch.setattr(general, "VISION_BYTES", len(payload))
+
+
+def test_ensure_vision_model_reuses_a_verified_cache(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    (tmp_path / general.VISION_FILENAME).write_bytes(b"weights")
+
+    def no_download(*args, **kwargs):
+        raise AssertionError("a verified cache must not be downloaded again")
+
+    monkeypatch.setattr(general, "_download", no_download)
+    assert general.ensure_vision_model() == tmp_path / general.VISION_FILENAME
+
+
+def test_ensure_vision_model_moves_a_good_download_into_place(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
+    path = general.ensure_vision_model()
+    assert path.read_bytes() == b"weights"
+    assert list(tmp_path.glob("*.part")) == []
+
+
+def test_ensure_vision_model_rejects_a_download_with_the_wrong_hash(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"tampered"))
+    with pytest.raises(general.GeneralModelError):
+        general.ensure_vision_model()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_ensure_vision_model_replaces_a_corrupt_cache(tmp_path, monkeypatch):
+    _fake_weights(monkeypatch, tmp_path)
+    (tmp_path / general.VISION_FILENAME).write_bytes(b"corrupt")
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
+    assert general.ensure_vision_model().read_bytes() == b"weights"
+
+
+def _write_pack(path, **overrides):
+    real = load_embedding_pack()
+    arrays = {
+        "embeddings": real["embeddings"],
+        "label_index": real["label_index"],
+        "null_embeddings": real["null_embeddings"],
+        "keys": np.asarray([label.key for label in LABELS]),
+    }
+    arrays.update(overrides)
+    np.savez(path, **arrays)
+    return path
+
+
+def test_load_embedding_pack_reports_a_missing_file(tmp_path):
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(tmp_path / "tidak-ada.npz")
+
+
+def test_load_embedding_pack_accepts_a_copy_of_the_committed_pack(tmp_path):
+    pack = load_embedding_pack(_write_pack(tmp_path / "pack.npz"))
+    assert pack["embeddings"].shape[1] == general.EMBED_DIM
+
+
+def test_load_embedding_pack_requires_every_label_to_have_a_prompt(tmp_path):
+    real = load_embedding_pack()
+    keep = real["label_index"] != 0
+    path = _write_pack(
+        tmp_path / "pack.npz",
+        embeddings=real["embeddings"][keep],
+        label_index=real["label_index"][keep],
+    )
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(path)
+
+
+def test_load_embedding_pack_checks_the_null_prompt_shape(tmp_path):
+    path = _write_pack(
+        tmp_path / "pack.npz",
+        null_embeddings=np.zeros((1, general.EMBED_DIM), dtype=np.float32),
+    )
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(path)
+
+
+def test_load_embedding_pack_never_unpickles_objects(tmp_path):
+    # np.load runs with allow_pickle=False, so an object array (which would be
+    # unpickled, and could run code) is refused instead of loaded.
+    path = _write_pack(tmp_path / "pack.npz", keys=np.asarray([object()], dtype=object))
+    with pytest.raises(ValueError):
+        load_embedding_pack(path)
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [((900, 100), (300, 100)), ((100, 900), (100, 300)), ((300, 100), (300, 100)), ((50, 50), (50, 50))],
+)
+def test_limit_aspect_crops_only_beyond_the_ratio(size, expected):
+    image = Image.new("RGB", size)
+    assert general._limit_aspect(image, 3).size == expected
+
+
+def test_limit_aspect_keeps_the_center_of_a_panorama():
+    image = Image.new("RGB", (900, 100), "black")
+    image.paste(Image.new("RGB", (300, 100), "white"), (300, 0))
+    cropped = general._limit_aspect(image, 3)
+    assert cropped.getextrema() == ((255, 255), (255, 255), (255, 255))
+
+
+def test_cache_dir_follows_the_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
+    assert general.cache_dir() == tmp_path
+    assert general.vision_model_path() == tmp_path / general.VISION_FILENAME
+    monkeypatch.delenv("GENERAL_MODEL_CACHE")
+    assert general.cache_dir().name == "VisionClassify"
+
+
+def test_download_failure_removes_the_partial_file(tmp_path, monkeypatch):
+    class _BrokenResponse(_FakeResponse):
+        def read(self, size=-1):
+            data = super().read(size)
+            if not data:
+                raise TimeoutError("koneksi terputus")
+            return data
+
+    monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _BrokenResponse(b"x" * 5))
+    dest = tmp_path / "model.part"
+    with pytest.raises(general.GeneralModelError, match="tidak dapat diunduh"):
+        general._download("https://example.invalid/model", dest, max_bytes=10)
+    assert not dest.exists()

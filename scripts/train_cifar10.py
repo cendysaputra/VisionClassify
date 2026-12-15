@@ -65,7 +65,9 @@ def ensure_cifar10_train_batches(root: Path) -> Path:
     if actual_md5 != CIFAR10_MD5:
         raise RuntimeError(f"CIFAR-10 archive MD5 mismatch: {actual_md5} != {CIFAR10_MD5}")
     with tarfile.open(archive) as tar:
-        tar.extractall(root)
+        # The "data" filter refuses absolute paths, ".." and links that leave root.
+        # Python 3.14 makes it the default; 3.11 needs it spelled out.
+        tar.extractall(root, filter="data")
     return folder
 
 

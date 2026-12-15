@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import pickle
 import sys
@@ -20,6 +21,8 @@ import general
 from general_labels import LABELS
 
 CIFAR100_URL = "https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz"
+# Published checksum of the archive above.
+CIFAR100_MD5 = "eb9058c3a382ffc7106e4002c42a8d85"
 CATEGORY_EN = {
     "orang": "People",
     "bangunan": "Buildings",
@@ -33,6 +36,14 @@ CATEGORY_EN = {
 }
 
 
+def _md5(path: Path) -> str:
+    digest = hashlib.md5()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def ensure_cifar100(root: Path) -> Path:
     folder = root / "cifar-100-python"
     if (folder / "test").is_file() and (folder / "meta").is_file():
@@ -41,8 +52,13 @@ def ensure_cifar100(root: Path) -> Path:
     archive = root / "cifar-100-python.tar.gz"
     if not archive.is_file():
         urllib.request.urlretrieve(CIFAR100_URL, archive)
+    actual_md5 = _md5(archive)
+    if actual_md5 != CIFAR100_MD5:
+        archive.unlink()
+        raise RuntimeError(f"CIFAR-100 archive MD5 mismatch: {actual_md5} != {CIFAR100_MD5}")
     with tarfile.open(archive) as tar:
-        tar.extractall(root)
+        # The "data" filter refuses absolute paths, ".." and links that leave root.
+        tar.extractall(root, filter="data")
     return folder
 
 
@@ -62,7 +78,7 @@ def load_overlapping_test(root: Path, per_class: int) -> tuple[np.ndarray, np.nd
 
     images, targets = [], []
     counts: dict[int, int] = {}
-    for image, class_id in zip(raw_images, raw_labels):
+    for image, class_id in zip(raw_images, raw_labels, strict=True):
         cid = int(class_id)
         if cid not in mapping or counts.get(cid, 0) >= per_class:
             continue
@@ -86,7 +102,7 @@ def _score_pack(
     cat_total: dict[str, int] = {}
     cat_top1: dict[str, int] = {}
     cat_top5: dict[str, int] = {}
-    for emb, target in zip(image_embeds, targets):
+    for emb, target in zip(image_embeds, targets, strict=True):
         t = int(target)
         sims = prompts @ emb
         scores = np.full(len(LABELS), -np.inf, dtype=np.float32)

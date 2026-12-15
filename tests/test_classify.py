@@ -308,3 +308,21 @@ def test_cifar_backend_sends_one_view_per_policy_entry():
     assert single.label == flip.label == "Ship"
     assert single.confidence == pytest.approx(flip.confidence)
     assert not single.low_confidence
+
+
+@pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")
+def test_load_image_refuses_images_over_the_pixel_limit_before_decoding(monkeypatch):
+    import classify
+
+    # 11 x 10 = 110 pixels: above a limit of 100, but below the 2x point where
+    # Pillow itself would raise, so only the explicit size check can catch it.
+    monkeypatch.setattr(classify, "MAX_IMAGE_PIXELS", 100)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", Image.MAX_IMAGE_PIXELS)
+    buffer = io.BytesIO()
+    Image.new("RGB", (11, 10), "white").save(buffer, format="PNG")
+    with pytest.raises(ImageLoadError):
+        load_image(buffer.getvalue())
+
+    small = io.BytesIO()
+    Image.new("RGB", (10, 10), "white").save(small, format="PNG")
+    assert load_image(small.getvalue()).size == (10, 10)

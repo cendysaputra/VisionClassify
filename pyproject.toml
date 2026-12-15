@@ -18,4 +18,3 @@ select = ["E", "F", "W", "B", "UP", "I"]
 # the next change that has to touch them anyway.
 "scripts/make_process_gif.py" = ["E402", "I001", "UP031", "B905"]
 "scripts/train_cifar10_dinov2.py" = ["E402", "I001", "UP017"]
-"scripts/eval_general.py" = ["E402", "B905"]

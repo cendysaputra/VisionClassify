@@ -9,8 +9,9 @@ asks for a private way to send it, and the maintainer will reply there.
 ## What the app trusts
 
 - **Uploads** are decoded with Pillow, and only as JPEG, PNG or WEBP, whatever the file name
-  says. `classify.load_image` sets Pillow's decompression bomb limit to `MAX_IMAGE_PIXELS`
-  (40 million) and shrinks every image to at most 1024 px before any model sees it. Streamlit
+  says. `classify.load_image` reads the size from the header and refuses images above
+  `MAX_IMAGE_PIXELS` (40 million) before decoding, then shrinks every image to at most
+  1024 px before any model sees it. Streamlit
   caps uploads at 5 MB (`.streamlit/config.toml`).
 - **The CIFAR 10 model** ships in the repository. Its SHA-256 is recorded in
   `results/model_sha256.txt`, and the Verify model accuracy workflow fails when it changes
@@ -18,6 +19,10 @@ asks for a private way to send it, and the maintainer will reply there.
 - **The CLIP model** for General mode is downloaded from Hugging Face at a pinned revision. The
   app checks its SHA-256 (`general.VISION_SHA256`) before loading it and deletes a partial or
   mismatched download.
+- **Datasets** used by the training and evaluation scripts (CIFAR-10, CIFAR-100) are checked
+  against their published MD5 and extracted with tarfile's `data` filter, which refuses
+  entries that would land outside the data folder. The CLIP text model and tokenizer used to
+  build label embeddings are checked against pinned SHA-256 values.
 - **Dependencies** are pinned in `requirements.txt`. CI runs `pip-audit --strict` on them, and
   Dependabot proposes updates weekly.
 

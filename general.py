@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from classify import Prediction, RankedClass
+from classify import OnnxSession, Prediction, RankedClass
 from general_labels import LABELS, NULL_PROMPTS, label_by_id
 
 VISION_FILENAME = "clip-vit-l14-vision-int8.onnx"
@@ -71,15 +71,26 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _download(url: str, dest: Path) -> None:
+def _download(url: str, dest: Path, max_bytes: int = VISION_BYTES) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "VisionClassify/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response, dest.open("wb") as handle:
+            written = 0
             while True:
                 chunk = response.read(_DOWNLOAD_CHUNK)
                 if not chunk:
                     break
+                written += len(chunk)
+                # The expected size is known, so a wrong or endless response is cut
+                # off here instead of filling the disk before the hash check runs.
+                if written > max_bytes:
+                    raise GeneralModelError(
+                        "Berkas model umum tidak utuh. Muat ulang halaman untuk mengunduh lagi."
+                    )
                 handle.write(chunk)
+    except GeneralModelError:
+        dest.unlink(missing_ok=True)
+        raise
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         dest.unlink(missing_ok=True)
         raise GeneralModelError(
@@ -238,7 +249,7 @@ def load_embedding_pack(path: Path | None = None) -> dict[str, np.ndarray]:
 class GeneralBackend:
     """ONNX CLIP backend."""
 
-    def __init__(self, session: object, pack: dict[str, np.ndarray], cache_id: str = BACKEND_ID):
+    def __init__(self, session: OnnxSession, pack: dict[str, np.ndarray], cache_id: str = BACKEND_ID):
         self._session = session
         self._lock = threading.Lock()
         self._input_name = session.get_inputs()[0].name

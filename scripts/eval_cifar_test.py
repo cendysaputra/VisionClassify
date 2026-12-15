@@ -29,6 +29,8 @@ from classify import (
 )
 
 CIFAR_URL = "https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz"
+# Published checksum, the same one scripts/train_cifar10.py checks.
+CIFAR_MD5 = "c58f30108f718f92721af3b95e74349a"
 
 
 def ensure_test_batch(root: Path) -> Path:
@@ -41,8 +43,13 @@ def ensure_test_batch(root: Path) -> Path:
     if not archive.is_file():
         print(f"Downloading CIFAR-10 from {CIFAR_URL}")
         urllib.request.urlretrieve(CIFAR_URL, archive)
+    actual_md5 = file_digest(archive, "md5")
+    if actual_md5 != CIFAR_MD5:
+        archive.unlink()
+        raise RuntimeError(f"CIFAR-10 archive MD5 mismatch: {actual_md5} != {CIFAR_MD5}")
     with tarfile.open(archive) as tar:
-        tar.extractall(root)
+        # The "data" filter refuses absolute paths, ".." and links that leave root.
+        tar.extractall(root, filter="data")
     if not test_batch.is_file():
         raise FileNotFoundError(test_batch)
     return test_batch
@@ -58,12 +65,16 @@ def load_test(root: Path) -> tuple[np.ndarray, np.ndarray]:
     return images, labels
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
+def file_digest(path: Path, algorithm: str) -> str:
+    digest = hashlib.new(algorithm)
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def sha256(path: Path) -> str:
+    return file_digest(path, "sha256")
 
 
 def preprocess_batch(images_uint8: np.ndarray) -> np.ndarray:
