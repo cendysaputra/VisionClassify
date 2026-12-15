@@ -67,3 +67,25 @@ def test_committed_model_matches_recorded_checksum():
     assert name == model.name == metrics["model_file"]
     assert digest == recorded == metrics["model_sha256"]
     assert model.stat().st_size == metrics["model_bytes"]
+
+
+def test_cifar_metrics_are_internally_consistent():
+    metrics = _json("metrics.json")
+    policy = metrics["app_inference"]
+    matrix = metrics["confusion_matrix"]
+    total = metrics["test_images"]
+    assert len(matrix) == 10 and all(len(row) == 10 for row in matrix)
+    assert sum(map(sum, matrix)) == total
+    assert all(sum(row) == total // 10 for row in matrix)
+    correct = sum(matrix[index][index] for index in range(10))
+    assert correct == metrics["test_correct"][policy]
+    assert metrics["test_accuracy"][policy] == pytest.approx(correct / total)
+    for index, (name, value) in enumerate(metrics["per_class_test_accuracy"].items()):
+        assert value == pytest.approx(matrix[index][index] / sum(matrix[index]))
+        assert name == _class_names()[index]
+
+
+def _class_names() -> tuple[str, ...]:
+    from classify import CLASS_NAMES
+
+    return CLASS_NAMES
