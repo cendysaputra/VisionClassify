@@ -1,0 +1,28 @@
+name: Bug report
+description: The app or a script fails or behaves wrongly
+labels: [bug]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Web app, CIFAR 10 mode
+        - Web app, General mode
+        - scripts/predict.py
+        - Another script or workflow
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The steps, what you expected, and what you saw. Paste error text instead of screenshots where you can.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Python version and operating system, or the deployed site
+      placeholder: Python 3.11, Ubuntu 24.04
