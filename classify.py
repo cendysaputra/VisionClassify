@@ -8,7 +8,7 @@ import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import IO, Any, Protocol
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -102,7 +102,7 @@ def _to_8bit(image: Image.Image) -> Image.Image:
     return grey
 
 
-def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
+def load_image(source: bytes | bytearray | IO[bytes]) -> Image.Image:
     """Decode RGB image."""
     if isinstance(source, (bytes, bytearray)):
         source = io.BytesIO(source)
