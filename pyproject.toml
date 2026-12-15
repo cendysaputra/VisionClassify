@@ -34,3 +34,16 @@ warn_redundant_casts = true
 # onnxruntime ships no type information; classify.OnnxSession types what is used.
 module = ["onnxruntime", "onnxruntime.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+# Inside a folder .gitignore already skips; editing .gitignore would retrigger
+# the Verify General mode workflow.
+data_file = ".pytest_cache/.coverage"
+# Same files mypy checks: the app and the CLI. The training and evaluation scripts
+# run in the model workflows, not in the unit tests.
+include = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ['if __name__ == "__main__":', "if TYPE_CHECKING:"]
