@@ -25,6 +25,9 @@ python_version = "3.11"
 # left out: editing them retriggers the model workflows (see ruff's note above).
 files = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py"]
 warn_unused_ignores = true
+# Every function in the checked files is annotated; keep it that way.
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
 warn_redundant_casts = true
 
 [[tool.mypy.overrides]]
