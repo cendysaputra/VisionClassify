@@ -132,6 +132,18 @@ streamlit run app.py
 
 Run tests with `pip install -r requirements-dev.txt && pytest`.
 
+## Command Line
+
+`scripts/predict.py` runs the same models on files or folders without opening the app:
+
+```bash
+python scripts/predict.py photo.jpg other.png      # CIFAR 10, one line per file
+python scripts/predict.py --top 3 photos/           # every JPG/PNG/WEBP in a folder
+python scripts/predict.py --mode umum --json cat.jpg  # General mode, JSON output
+```
+
+Files are decoded exactly like uploads. Unreadable files are reported on stderr and make the command exit with status 1; the other files are still classified.
+
 ## Contributing
 
 AI coding agents and people alike: read [AGENTS.md](AGENTS.md) first. Changes go through pull requests, and accuracy numbers come from the verify workflows.
