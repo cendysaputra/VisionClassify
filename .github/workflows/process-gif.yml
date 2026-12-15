@@ -33,7 +33,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install onnxruntime==1.23.2 numpy==2.2.6 pillow==12.0.0 matplotlib==3.11.2
+        run: pip install onnxruntime==1.23.2 numpy==2.2.6 pillow==13.0.0 matplotlib==3.11.2
 
       # The archive is fixed (md5 below), so cache it: cs.toronto.edu can stall for
       # many minutes, and a stalled download held the first run of this workflow.

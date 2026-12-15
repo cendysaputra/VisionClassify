@@ -1,10 +1,14 @@
 import io
+from pathlib import Path
 
 import streamlit as st
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
 from classify import CLASS_NAMES
+
+# Absolute path: newer Streamlit resolves a relative path against this test file.
+APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 def _png_bytes() -> bytes:
@@ -15,7 +19,7 @@ def _png_bytes() -> bytes:
 
 
 def _app() -> AppTest:
-    app = AppTest.from_file("app.py", default_timeout=60)
+    app = AppTest.from_file(APP_PATH, default_timeout=60)
     app.run()
     return app
 
@@ -71,7 +75,7 @@ def test_invalid_upload_is_rejected_without_a_traceback():
 def _umum_app(monkeypatch, mock_kind: str) -> AppTest:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", mock_kind)
     st.cache_resource.clear()
-    app = AppTest.from_file("app.py", default_timeout=60)
+    app = AppTest.from_file(APP_PATH, default_timeout=60)
     app.session_state["classifier_mode"] = "Umum"
     app.run()
     if not app.exception and app.segmented_control and app.segmented_control[0].value != "Umum":

@@ -32,6 +32,7 @@ PREVIEW_MAX_SIDE = 512
 DECODE_MAX_SIDE = 1024
 # Limit image pixels
 MAX_IMAGE_PIXELS = 40_000_000
+ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP")
 LOW_CONFIDENCE_THRESHOLD = 0.5
 TTA_POLICIES: dict[str, tuple[bool, ...]] = {
     "single": (False,),
@@ -89,7 +90,9 @@ def load_image(source: bytes | bytearray | io.BufferedIOBase) -> Image.Image:
 
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
     try:
-        with Image.open(source) as opened:
+        # Only the formats the uploader accepts, so a renamed PSD/FITS/etc. never
+        # reaches a decoder the app does not need.
+        with Image.open(source, formats=ALLOWED_FORMATS) as opened:
             # A 3 MB JPEG can hold 40 MP; decoding it at full size and copying it
             # three times took about 450 MB, close to Streamlit Cloud's 1 GB with the
             # General model loaded. JPEG can decode at 1/2 to 1/8 scale directly.

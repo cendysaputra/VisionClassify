@@ -87,6 +87,21 @@ def test_load_image_rejects_unreadable_bytes():
         load_image(b"")
 
 
+@pytest.mark.parametrize("fmt", ["BMP", "TIFF", "GIF"])
+def test_load_image_rejects_formats_the_uploader_does_not_offer(fmt):
+    buffer = io.BytesIO()
+    Image.new("RGB", (16, 16), (200, 40, 40)).save(buffer, format=fmt)
+    with pytest.raises(ImageLoadError):
+        load_image(buffer.getvalue())
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
+def test_load_image_accepts_uploader_formats(fmt):
+    buffer = io.BytesIO()
+    Image.new("RGB", (16, 16), (200, 40, 40)).save(buffer, format=fmt)
+    assert load_image(buffer.getvalue()).size == (16, 16)
+
+
 def test_preview_limits_the_long_side():
     preview = preview_image(Image.new("RGB", (1000, 400), (1, 2, 3)))
     assert max(preview.size) == 512
