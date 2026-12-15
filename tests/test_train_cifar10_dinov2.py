@@ -1,5 +1,5 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -46,6 +46,7 @@ def test_fold_standard_scaler_matches_separate_transform():
 
 def test_preprocess_batch_matches_classify_preprocess():
     from PIL import Image
+
     from classify import preprocess
 
     rng = np.random.default_rng(0)

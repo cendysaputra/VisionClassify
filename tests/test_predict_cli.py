@@ -9,9 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import predict  # noqa: E402
-from classify import Prediction, RankedClass  # noqa: E402
 
-FIXTURES = Path(__file__).resolve().parent / "fixtures"
+from classify import Prediction, RankedClass  # noqa: E402
 
 
 class _Backend:
