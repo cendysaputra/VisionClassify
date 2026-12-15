@@ -45,3 +45,25 @@ def test_readme_general_baseline_matches_metrics():
     baseline = _json("general_metrics.json")["baseline_vit_b16"]
     for key in ("all_256_top1_accuracy", "subset_51_top1_accuracy", "all_256_top5_accuracy"):
         assert f'<td align="left">{_percent(baseline[key])}</td>' in README
+
+
+def _sha256(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def test_committed_model_matches_recorded_checksum():
+    model = ROOT / "model_vit_cifar10.onnx"
+    if not model.is_file():
+        pytest.skip("model_vit_cifar10.onnx missing")
+    digest = _sha256(model)
+    recorded, name = (ROOT / "results" / "model_sha256.txt").read_text(encoding="utf-8").split()
+    metrics = _json("metrics.json")
+    assert name == model.name == metrics["model_file"]
+    assert digest == recorded == metrics["model_sha256"]
+    assert model.stat().st_size == metrics["model_bytes"]
