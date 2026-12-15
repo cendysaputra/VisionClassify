@@ -23,7 +23,7 @@ import random
 import sys
 import tarfile
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -131,7 +131,7 @@ def build_provenance_record(
 ) -> dict[str, object]:
     """Build a reproducible training provenance record matching AGENTS.md rules 8-9."""
     return {
-        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "created_at_utc": datetime.now(UTC).isoformat(),
         "script": "scripts/train_cifar10.py",
         "model_file": output_path.name,
         "model_sha256": model_sha256,
