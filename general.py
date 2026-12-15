@@ -71,15 +71,26 @@ def _file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _download(url: str, dest: Path) -> None:
+def _download(url: str, dest: Path, max_bytes: int = VISION_BYTES) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": "VisionClassify/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response, dest.open("wb") as handle:
+            written = 0
             while True:
                 chunk = response.read(_DOWNLOAD_CHUNK)
                 if not chunk:
                     break
+                written += len(chunk)
+                # The expected size is known, so a wrong or endless response is cut
+                # off here instead of filling the disk before the hash check runs.
+                if written > max_bytes:
+                    raise GeneralModelError(
+                        "Berkas model umum tidak utuh. Muat ulang halaman untuk mengunduh lagi."
+                    )
                 handle.write(chunk)
+    except GeneralModelError:
+        dest.unlink(missing_ok=True)
+        raise
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         dest.unlink(missing_ok=True)
         raise GeneralModelError(

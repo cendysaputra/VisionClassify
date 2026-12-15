@@ -1,3 +1,5 @@
+import io
+
 import numpy as np
 import pytest
 from PIL import Image
@@ -211,3 +213,28 @@ def test_general_backend_reports_runtime_errors_in_indonesian():
     backend = general.GeneralBackend(_Session(error=RuntimeError("onnx")), _pack())
     with pytest.raises(GeneralModelError, match="Prediksi mode Umum gagal"):
         backend.predict(Image.new("RGB", (64, 64)))
+
+
+class _FakeResponse(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def test_download_stops_when_the_response_is_larger_than_expected(tmp_path, monkeypatch):
+    monkeypatch.setattr(general, "_DOWNLOAD_CHUNK", 4)
+    monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _FakeResponse(b"x" * 20))
+    dest = tmp_path / "model.part"
+    with pytest.raises(general.GeneralModelError):
+        general._download("https://example.invalid/model", dest, max_bytes=10)
+    assert not dest.exists()
+
+
+def test_download_writes_a_response_of_the_expected_size(tmp_path, monkeypatch):
+    monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _FakeResponse(b"x" * 10))
+    dest = tmp_path / "model.part"
+    general._download("https://example.invalid/model", dest, max_bytes=10)
+    assert dest.read_bytes() == b"x" * 10
