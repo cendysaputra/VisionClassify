@@ -1,22 +1,38 @@
 """Streamlit image classifier."""
 
+from __future__ import annotations
+
 from html import escape
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import streamlit as st
 from PIL import Image
 
 from classify import (
     CLASS_NAMES,
+    CifarBackend,
     ImageLoadError,
+    Prediction,
     load_cifar_backend,
     load_image,
     model_path,
     preview_image,
 )
+from ui import cifar_unsure_html, general_unsure_html, ranking_html, result_card_html
+
+if TYPE_CHECKING:
+    from streamlit.runtime.uploaded_file_manager import UploadedFile
+
+    import general
+
+    # load_backend() returns the fixed test backend when GENERAL_MODEL_MOCK is set.
+    GeneralLike = general.GeneralBackend | general._FixedBackend
 
 MODE_CIFAR = "CIFAR-10"
 MODE_UMUM = "Umum"
+# Extensions offered by the uploader; classify.ALLOWED_FORMATS decodes exactly these.
+UPLOAD_TYPES = ("jpg", "jpeg", "png", "webp")
 
 st.set_page_config(
     page_title="Klasifikasi Gambar",
@@ -32,39 +48,28 @@ def load_css(path: Path) -> None:
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
-def probability_bar_html(label: str, probability: float) -> str:
-    """Render probability bar."""
-    persen = max(0.0, min(100.0, probability * 100))
-    safe = escape(label)
-    return (
-        '<div class="bar-label">'
-        f"<span>{safe}</span><span>{persen:.2f}%</span></div>"
-        '<div class="bar-track" role="progressbar" aria-valuemin="0" '
-        f'aria-valuemax="100" aria-valuenow="{persen:.1f}" aria-label="{safe}">'
-        f'<div class="bar-fill" style="width: {persen:.2f}%;"></div></div>'
-    )
-
-
 @st.cache_data(show_spinner=False)
-def classify_upload(_model, payload: bytes):
+def classify_upload(_model: CifarBackend, payload: bytes) -> tuple[Image.Image, Prediction]:
     image = load_image(payload)
     return preview_image(image), _model.predict(image)
 
 
 @st.cache_data(show_spinner=False)
-def classify_upload_general(payload: bytes, backend_id: str, _backend):
+def classify_upload_general(
+    payload: bytes, backend_id: str, _backend: GeneralLike
+) -> tuple[Image.Image, Prediction]:
     del backend_id
     image = load_image(payload)
     return preview_image(image), _backend.predict(image)
 
 
 @st.cache_resource
-def get_model():
+def get_model() -> CifarBackend:
     return load_cifar_backend()
 
 
 @st.cache_resource(show_spinner=False)
-def get_general_backend():
+def get_general_backend() -> GeneralLike:
     import general
 
     return general.load_backend()
@@ -111,7 +116,7 @@ def remember_model(active: str) -> None:
 
 def render_prediction(
     preview: Image.Image,
-    prediction,
+    prediction: Prediction,
     *,
     image_note: str,
     heading: str,
@@ -121,35 +126,16 @@ def render_prediction(
     english: str | None,
     all_scores: bool,
 ) -> None:
-    bars = [
-        f'<div class="judul-peringkat" id="judul-peringkat">{escape(heading)}</div>',
-        '<div role="group" aria-labelledby="judul-peringkat">',
-    ]
-    for item in prediction.ranking[:top_n]:
-        bars.append(probability_bar_html(item.label, item.probability))
-    bars.append("</div>")
-    # Single-line HTML block
-    card = [
-        '<div class="hasil-utama" role="status" aria-live="polite">',
-        '<div class="hasil-label">Hasil prediksi</div>',
-        f'<div class="hasil-kelas">{escape(headline)}</div>',
-    ]
-    if english:
-        card.append(f'<div class="hasil-en">{escape(english)}</div>')
-    card.append(
-        f'<div class="hasil-yakin">Probabilitas: {prediction.confidence:.2%}</div>'
-    )
-    if unsure_html:
-        card.append(unsure_html)
-    card.append("</div>")
+    card = result_card_html(headline, prediction.confidence, english, unsure_html)
+    bars = ranking_html(heading, prediction.ranking[:top_n])
 
     col1, col2 = st.columns([1, 1.3])
     with col1:
         st.image(preview, caption="Gambar yang diunggah", width="stretch")
         st.caption(image_note)
     with col2:
-        st.markdown("".join(card), unsafe_allow_html=True)
-        st.markdown("".join(bars), unsafe_allow_html=True)
+        st.markdown(card, unsafe_allow_html=True)
+        st.markdown(bars, unsafe_allow_html=True)
         if all_scores:
             with st.expander("Semua kelas"):
                 for item in prediction.ranking:
@@ -166,10 +152,24 @@ def render_footer(class_line: str) -> None:
     )
 
 
+def upload_widget() -> UploadedFile | None:
+    """Uploader shared by both modes, so label, file types and size note stay identical."""
+    return st.file_uploader(
+        "Unggah gambar",
+        type=list(UPLOAD_TYPES),
+        # Read the limit from .streamlit/config.toml so the note cannot disagree with it.
+        help=f"File JPG, PNG, atau WEBP, maksimal {st.get_option('server.maxUploadSize')} MB.",
+        key="unggahan",
+    )
+
+
 def show_upload_error(exc: Exception) -> None:
+    """Show an Indonesian error for a failed upload, never a traceback."""
     if isinstance(exc, ImageLoadError):
         st.error(str(exc))
         return
+    # Matched by name so CIFAR-10 mode never imports general.py (and its label
+    # list) just to handle errors. GeneralModelError messages are written for users.
     message = getattr(exc, "args", ("",))
     if exc.__class__.__name__ == "GeneralModelError" and message and message[0]:
         st.error(str(exc))
@@ -203,12 +203,7 @@ if mode == MODE_CIFAR:
     else:
         remember_model(MODE_CIFAR)
     if model is not None:
-        uploaded_file = st.file_uploader(
-            "Unggah gambar",
-            type=["jpg", "jpeg", "png", "webp"],
-            help="File JPG, PNG, atau WEBP, maksimal 5 MB.",
-            key="unggahan",
-        )
+        uploaded_file = upload_widget()
     if uploaded_file is not None and model is not None:
         try:
             with st.spinner("Memprediksi kelas objek..."):
@@ -216,13 +211,7 @@ if mode == MODE_CIFAR:
         except Exception as exc:
             show_upload_error(exc)
         else:
-            unsure = ""
-            if prediction.low_confidence:
-                unsure = (
-                    '<p class="hasil-ragu">Keyakinan model di bawah 50%. '
-                    "Prediksi bisa meleset jika objek tidak di tengah atau bukan "
-                    "salah satu kelas yang dikenali.</p>"
-                )
+            unsure = cifar_unsure_html() if prediction.low_confidence else ""
             render_prediction(
                 preview,
                 prediction,
@@ -266,12 +255,7 @@ else:
     else:
         remember_model(MODE_UMUM)
     if backend is not None:
-        uploaded_file = st.file_uploader(
-            "Unggah gambar",
-            type=["jpg", "jpeg", "png", "webp"],
-            help="File JPG, PNG, atau WEBP, maksimal 5 MB.",
-            key="unggahan",
-        )
+        uploaded_file = upload_widget()
     if uploaded_file is not None and backend is not None:
         try:
             with st.spinner("Membandingkan gambar dengan label umum..."):
@@ -286,13 +270,7 @@ else:
             if prediction.low_confidence:
                 headline = "Tidak yakin"
                 english = None
-                unsure = (
-                    '<p class="hasil-ragu">Tidak yakin (not sure). '
-                    "Gambar ini tidak cukup dekat dengan label yang dikenali, "
-                    "atau hampir seri dengan tebakan lain. "
-                    f"Tebakan terdekat: {escape(prediction.label)} "
-                    f"({prediction.confidence:.2%}).</p>"
-                )
+                unsure = general_unsure_html(prediction.label, prediction.confidence)
             else:
                 headline = prediction.label
                 english = general.english_name(prediction.label)

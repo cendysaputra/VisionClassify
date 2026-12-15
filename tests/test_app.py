@@ -35,6 +35,7 @@ def test_home_explains_the_input_and_lists_classes():
     assert "224×224" in app.caption[0].value
     allowed = {item.lstrip(".") for item in app.file_uploader[0].allowed_type}
     assert {"jpg", "jpeg", "png", "webp"} <= allowed
+    assert app.file_uploader[0].help == "File JPG, PNG, atau WEBP, maksimal 5 MB."
     footer = " ".join(block.value for block in app.markdown)
     for name in CLASS_NAMES:
         assert name in footer

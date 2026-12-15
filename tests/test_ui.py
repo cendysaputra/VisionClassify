@@ -1,0 +1,56 @@
+from ui import probability_bar_html
+
+
+def test_probability_bar_is_clamped_to_the_track():
+    assert 'style="width: 100.00%;"' in probability_bar_html("Kucing", 1.7)
+    assert 'style="width: 0.00%;"' in probability_bar_html("Kucing", -0.2)
+    html = probability_bar_html("Kucing", 0.4231)
+    assert "<span>42.31%</span>" in html
+    assert 'aria-valuenow="42.3"' in html
+
+
+def test_probability_bar_escapes_the_label():
+    html = probability_bar_html('<b>"Truk"</b>', 0.5)
+    assert "<b>" not in html
+    assert "&lt;b&gt;&quot;Truk&quot;&lt;/b&gt;" in html
+    assert "\n" not in html
+
+
+def test_cifar_unsure_note_names_the_threshold():
+    from classify import LOW_CONFIDENCE_THRESHOLD
+    from ui import cifar_unsure_html
+
+    html = cifar_unsure_html()
+    assert html.startswith('<p class="hasil-ragu">')
+    assert f"{LOW_CONFIDENCE_THRESHOLD:.0%}" in html
+
+
+def test_general_unsure_note_shows_the_escaped_nearest_guess():
+    from ui import general_unsure_html
+
+    html = general_unsure_html("Kursi & <meja>", 0.0812)
+    assert "Tidak yakin (not sure)" in html
+    assert "Kursi &amp; &lt;meja&gt; (8.12%)" in html
+
+
+def test_ranking_html_is_one_labelled_group():
+    from classify import RankedClass
+    from ui import ranking_html
+
+    html = ranking_html("3 kelas teratas", [RankedClass("Kucing", 0.7), RankedClass("Anjing", 0.2)])
+    assert html.count('role="progressbar"') == 2
+    assert html.index("Kucing") < html.index("Anjing")
+    assert 'aria-labelledby="judul-peringkat"' in html
+    assert "\n" not in html
+
+
+def test_result_card_shows_optional_parts_only_when_given():
+    from ui import result_card_html
+
+    plain = result_card_html("Kapal", 0.9123)
+    assert 'role="status"' in plain and "Probabilitas: 91.23%" in plain
+    assert "hasil-en" not in plain and "hasil-ragu" not in plain
+
+    full = result_card_html("Rumah", 0.53, english="house", unsure_html='<p class="hasil-ragu">x</p>')
+    assert '<div class="hasil-en">house</div>' in full
+    assert full.endswith('<p class="hasil-ragu">x</p></div>')
