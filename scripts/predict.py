@@ -49,6 +49,27 @@ def positive_int(text: str) -> int:
     return value
 
 
+# Same extensions as the app's uploader.
+IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
+
+
+def expand_paths(paths: Sequence[Path]) -> list[Path]:
+    """Files as given; folders become their image files (not recursive), sorted by name."""
+    expanded: list[Path] = []
+    for path in paths:
+        if path.is_dir():
+            expanded.extend(
+                sorted(
+                    child
+                    for child in path.iterdir()
+                    if child.is_file() and child.suffix.lower() in IMAGE_SUFFIXES
+                )
+            )
+        else:
+            expanded.append(path)
+    return expanded
+
+
 def classify_file(backend, path: Path) -> Prediction:
     """Decode a file exactly as the app decodes an upload, then predict."""
     return backend.predict(load_image(path.read_bytes()))
@@ -65,7 +86,9 @@ def load_backend(mode: str):
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Klasifikasikan berkas gambar dari terminal.")
-    parser.add_argument("images", nargs="+", type=Path, help="Berkas JPG, PNG, atau WEBP.")
+    parser.add_argument(
+        "images", nargs="+", type=Path, help="Berkas JPG, PNG, atau WEBP, atau folder berisi gambar."
+    )
     parser.add_argument(
         "--top", type=positive_int, default=1, help="Jumlah tebakan teratas per gambar."
     )
@@ -83,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     backend = load_backend(args.mode)
     records = []
-    for path in args.images:
+    for path in expand_paths(args.images):
         prediction = classify_file(backend, path)
         if args.json:
             records.append(prediction_record(path, prediction, args.top))

@@ -100,3 +100,16 @@ def test_umum_mode_uses_the_general_backend(tmp_path, monkeypatch, capsys):
     image = _png(tmp_path / "rumah.png")
     assert predict.main(["--mode", "umum", str(image)]) == 0
     assert capsys.readouterr().out.strip() == f"{image}: Rumah (53.00%)"
+
+
+def test_folders_expand_to_their_images(tmp_path, backend, capsys):
+    folder = tmp_path / "foto"
+    folder.mkdir()
+    _png(folder / "b.PNG")
+    _png(folder / "a.png")
+    (folder / "catatan.txt").write_text("bukan gambar")
+    (folder / "sub").mkdir()
+    _png(folder / "sub" / "c.png")
+    assert predict.main([str(folder)]) == 0
+    printed = [line.split(":")[0] for line in capsys.readouterr().out.splitlines()]
+    assert printed == [str(folder / "a.png"), str(folder / "b.PNG")]
