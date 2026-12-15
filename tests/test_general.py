@@ -280,3 +280,55 @@ def test_ensure_vision_model_replaces_a_corrupt_cache(tmp_path, monkeypatch):
     (tmp_path / general.VISION_FILENAME).write_bytes(b"corrupt")
     monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
     assert general.ensure_vision_model().read_bytes() == b"weights"
+
+
+def _write_pack(path, **overrides):
+    real = load_embedding_pack()
+    arrays = {
+        "embeddings": real["embeddings"],
+        "label_index": real["label_index"],
+        "null_embeddings": real["null_embeddings"],
+        "keys": np.asarray([label.key for label in LABELS]),
+    }
+    arrays.update(overrides)
+    np.savez(path, **arrays)
+    return path
+
+
+def test_load_embedding_pack_reports_a_missing_file(tmp_path):
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(tmp_path / "tidak-ada.npz")
+
+
+def test_load_embedding_pack_accepts_a_copy_of_the_committed_pack(tmp_path):
+    pack = load_embedding_pack(_write_pack(tmp_path / "pack.npz"))
+    assert pack["embeddings"].shape[1] == general.EMBED_DIM
+
+
+def test_load_embedding_pack_requires_every_label_to_have_a_prompt(tmp_path):
+    real = load_embedding_pack()
+    keep = real["label_index"] != 0
+    path = _write_pack(
+        tmp_path / "pack.npz",
+        embeddings=real["embeddings"][keep],
+        label_index=real["label_index"][keep],
+    )
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(path)
+
+
+def test_load_embedding_pack_checks_the_null_prompt_shape(tmp_path):
+    path = _write_pack(
+        tmp_path / "pack.npz",
+        null_embeddings=np.zeros((1, general.EMBED_DIM), dtype=np.float32),
+    )
+    with pytest.raises(GeneralModelError):
+        load_embedding_pack(path)
+
+
+def test_load_embedding_pack_never_unpickles_objects(tmp_path):
+    # np.load runs with allow_pickle=False, so an object array (which would be
+    # unpickled, and could run code) is refused instead of loaded.
+    path = _write_pack(tmp_path / "pack.npz", keys=np.asarray([object()], dtype=object))
+    with pytest.raises(ValueError):
+        load_embedding_pack(path)
