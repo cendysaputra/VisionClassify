@@ -5,7 +5,7 @@ from __future__ import annotations
 from general_labels import CATEGORIES, LABELS, NULL_PROMPTS, labels_by_category, prompt_texts
 
 
-def test_every_label_appears_once_under_its_category():
+def test_every_label_appears_once_under_its_category() -> None:
     grouped = labels_by_category()
     assert [title for title, _labels in grouped] == [title for _key, title in CATEGORIES]
     flattened = [label for _title, labels in grouped for label in labels]
@@ -16,7 +16,7 @@ def test_every_label_appears_once_under_its_category():
         assert all(titles[label.category] == title for label in labels)
 
 
-def test_label_names_are_tidy():
+def test_label_names_are_tidy() -> None:
     for label in LABELS:
         assert label.name_id == label.name_id.strip() and label.name_id
         assert label.name_id[0].isupper(), label.name_id
@@ -27,7 +27,7 @@ def test_label_names_are_tidy():
     assert len(lower_ids) == len(set(lower_ids))
 
 
-def test_prompts_are_sentences_and_differ_from_null_prompts():
+def test_prompts_are_sentences_and_differ_from_null_prompts() -> None:
     every_prompt = [prompt for label in LABELS for prompt in prompt_texts(label)]
     assert all(prompt.endswith(".") and prompt == prompt.strip() for prompt in every_prompt)
     # A label prompt equal to a null prompt would make every match look unsure.
