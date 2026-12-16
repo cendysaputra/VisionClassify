@@ -86,3 +86,15 @@ def test_a_train_archive_with_the_wrong_checksum_is_deleted(tmp_path: Path, monk
         train_cifar10.ensure_cifar10_train_batches(tmp_path)
     # Kept, the broken file would make every later run fail the same way.
     assert not archive.exists()
+
+
+def test_training_preprocessing_matches_the_app() -> None:
+    from PIL import Image
+
+    from classify import preprocess
+
+    raw = np.random.default_rng(1).integers(0, 256, (32, 32, 3), dtype=np.uint8)
+    # The model is trained on exactly what the app feeds it at inference.
+    np.testing.assert_array_equal(train_cifar10._preprocess_array(raw), preprocess(Image.fromarray(raw))[0])
+    flipped = train_cifar10._preprocess_array(raw, flip=True)
+    np.testing.assert_array_equal(flipped, preprocess(Image.fromarray(raw[:, ::-1].copy()))[0])
