@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pickle
 import sys
 from pathlib import Path
 
@@ -65,4 +66,27 @@ def test_score_pack_takes_the_best_prompt_row_of_each_label() -> None:
     )
     assert scores["top1_256"] == 1
     assert scores["top1_51"] == 1
+
+
+
+def _cifar100_folder(root: Path, names: list[str], fine_labels: list[int]) -> Path:
+    folder = root / "cifar-100-python"
+    folder.mkdir(parents=True)
+    meta = {b"fine_label_names": [name.encode() for name in names]}
+    (folder / "meta").write_bytes(pickle.dumps(meta))
+    data = np.zeros((len(fine_labels), 3 * 32 * 32), dtype=np.uint8)
+    data[:, 0] = np.arange(len(fine_labels))  # tells the images apart
+    (folder / "test").write_bytes(pickle.dumps({b"data": data, b"fine_labels": fine_labels}))
+    return folder
+
+
+def test_load_overlapping_test_keeps_shared_classes_up_to_the_cap(tmp_path: Path) -> None:
+    names = ["apple", "aquarium_fish", "house", "zzz_not_a_label"]
+    fine = [0, 1, 2, 0, 3, 0, 2]
+    _cifar100_folder(tmp_path, names, fine)
+    images, targets, classes = evaluator.load_overlapping_test(tmp_path, per_class=2)
+    # Image 5 is a third apple and goes over the cap; fish and class 3 are not labels.
+    assert images[:, 0, 0, 0].tolist() == [0, 2, 3, 6]
+    assert targets.tolist() == [_index("apple"), _index("house"), _index("apple"), _index("house")]
+    assert classes == sorted([_index("apple"), _index("house")])
 
