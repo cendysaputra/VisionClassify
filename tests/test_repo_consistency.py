@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -100,3 +101,27 @@ def test_readme_upload_limit_matches_the_streamlit_config() -> None:
 def test_readme_streamlit_badge_matches_the_pin() -> None:
     major_minor = ".".join(_requirement_pins()["streamlit"].split(".")[:2])
     assert f"Streamlit-{major_minor}-" in _read("README.md")
+
+
+def _module_constant(relative: str, name: str) -> object:
+    """Read a literal module constant without importing the module (app.py starts Streamlit)."""
+    tree = ast.parse(_read(relative))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{name} not found in {relative}")
+
+
+def test_every_entry_point_accepts_the_same_image_types() -> None:
+    upload_types = _module_constant("app.py", "UPLOAD_TYPES")
+    formats = _module_constant("classify.py", "ALLOWED_FORMATS")
+    suffixes = _module_constant("scripts/predict.py", "IMAGE_SUFFIXES")
+    assert isinstance(upload_types, tuple)
+    assert isinstance(suffixes, tuple)
+    assert isinstance(formats, tuple)
+    assert [f".{kind}" for kind in upload_types] == list(suffixes)
+    # Pillow decodes .jpg and .jpeg as JPEG.
+    assert {"JPEG" if kind in ("jpg", "jpeg") else kind.upper() for kind in upload_types} == set(formats)
+    assert "JPG, PNG, or WEBP" in _read("README.md")
