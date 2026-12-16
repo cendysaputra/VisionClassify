@@ -48,13 +48,19 @@ def load_css(path: Path) -> None:
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
-@st.cache_data(show_spinner=False)
+# Results are cached per uploaded file, so a rerun with the same upload does
+# not predict again. Bounded, so a long-running server does not keep a preview
+# of every image anyone ever uploaded in memory.
+RESULT_CACHE_ENTRIES = 64
+
+
+@st.cache_data(show_spinner=False, max_entries=RESULT_CACHE_ENTRIES)
 def classify_upload(_model: CifarBackend, payload: bytes) -> tuple[Image.Image, Prediction]:
     image = load_image(payload)
     return preview_image(image), _model.predict(image)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=RESULT_CACHE_ENTRIES)
 def classify_upload_general(
     payload: bytes, backend_id: str, _backend: GeneralLike
 ) -> tuple[Image.Image, Prediction]:

@@ -7,7 +7,7 @@ import streamlit as st
 from PIL import Image
 from streamlit.testing.v1 import AppTest
 
-from classify import CLASS_NAMES
+from classify import CLASS_NAMES, Prediction
 
 # Absolute path: newer Streamlit resolves a relative path against this test file.
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -267,3 +267,42 @@ def test_cifar_model_that_fails_to_load_shows_a_retry_message(monkeypatch: pytes
         assert not app.file_uploader
     finally:
         st.cache_resource.clear()
+
+
+def test_upload_result_caches_are_bounded() -> None:
+    import ast
+
+    tree = ast.parse(Path(APP_PATH).read_text(encoding="utf-8"))
+    bounded = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for decorator in node.decorator_list:
+            if isinstance(decorator, ast.Call) and ast.unparse(decorator.func) == "st.cache_data":
+                bounded[node.name] = any(keyword.arg == "max_entries" for keyword in decorator.keywords)
+    # Every cached result holds an image preview; an unbounded cache grows with every upload.
+    assert bounded == {"classify_upload": True, "classify_upload_general": True}
+
+
+def test_a_rerun_with_the_same_upload_reuses_the_cached_result(monkeypatch: pytest.MonkeyPatch) -> None:
+    import classify
+
+    calls: list[tuple[int, int]] = []
+    original = classify.CifarBackend.predict
+
+    def counting(self: classify.CifarBackend, image: Image.Image, policy: str = classify.TTA_POLICY) -> Prediction:
+        calls.append(image.size)
+        return original(self, image, policy)
+
+    monkeypatch.setattr(classify.CifarBackend, "predict", counting)
+    st.cache_data.clear()
+    try:
+        app = _app()
+        app.file_uploader[0].upload("objek.png", _png_bytes() + b"cache", "image/png")
+        app.run()
+        app.run()
+        assert not app.exception
+        assert "Hasil prediksi" in " ".join(block.value for block in app.markdown)
+        assert len(calls) == 1
+    finally:
+        st.cache_data.clear()
