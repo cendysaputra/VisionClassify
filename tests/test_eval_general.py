@@ -5,8 +5,10 @@ from __future__ import annotations
 import pickle
 import sys
 from pathlib import Path
+from typing import Never
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -90,3 +92,23 @@ def test_load_overlapping_test_keeps_shared_classes_up_to_the_cap(tmp_path: Path
     assert targets.tolist() == [_index("apple"), _index("house"), _index("apple"), _index("house")]
     assert classes == sorted([_index("apple"), _index("house")])
 
+
+def test_ensure_cifar100_deletes_an_archive_with_the_wrong_checksum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = tmp_path / "cifar-100-python.tar.gz"
+    archive.write_bytes(b"bukan arsip")
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    with pytest.raises(RuntimeError, match="MD5 mismatch"):
+        evaluator.ensure_cifar100(tmp_path)
+    assert not archive.exists()
+
+
+def test_ensure_cifar100_reuses_an_extracted_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = _cifar100_folder(tmp_path, ["apple"], [0])
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    assert evaluator.ensure_cifar100(tmp_path) == folder
+
+
+def _no_download(*args: object, **kwargs: object) -> Never:
+    raise AssertionError("must not download")
