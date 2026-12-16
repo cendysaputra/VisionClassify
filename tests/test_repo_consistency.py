@@ -37,3 +37,40 @@ def test_workflow_installs_use_the_pinned_requirement_versions() -> None:
                 if expected is not None and version != expected:
                     mismatches.append(f"{workflow.name}: {package}=={version}, requirements say {expected}")
     assert mismatches == []
+
+
+def _workflow_paths(workflow: Path) -> tuple[str, set[str]]:
+    """Workflow name and its push `paths`, without the workflow file itself."""
+    text = workflow.read_text(encoding="utf-8")
+    name = re.search(r"^name: (.+)$", text, re.M)
+    assert name is not None
+    block = re.search(r"^    paths:\n((?:      - .+\n)+)", text, re.M)
+    paths = set() if block is None else {line.split("- ", 1)[1].strip() for line in block.group(1).splitlines()}
+    paths.discard(f".github/workflows/{workflow.name}")
+    return name.group(1).strip(), paths
+
+
+def _contributing_table() -> dict[str, set[str]]:
+    """Workflow name -> files in the CONTRIBUTING.md "Starts when you change" column."""
+    rows: dict[str, set[str]] = {}
+    for line in _read("CONTRIBUTING.md").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 3 or cells[0] in ("Workflow", "---"):
+            continue
+        files = set(re.findall(r"`([^`]+)`", cells[1]))
+        if "the ONNX model" in cells[1]:
+            files.add("model_vit_cifar10.onnx")
+        rows[cells[0]] = files
+    return rows
+
+
+def test_contributing_lists_what_starts_each_self_committing_workflow() -> None:
+    table = _contributing_table()
+    triggered = {}
+    for workflow in WORKFLOWS:
+        name, paths = _workflow_paths(workflow)
+        if paths:
+            triggered[name] = paths
+    # The Tests workflow runs on every pull request and has no paths filter.
+    assert "Tests" not in triggered
+    assert table == triggered
