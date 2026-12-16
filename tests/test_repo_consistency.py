@@ -74,3 +74,17 @@ def test_contributing_lists_what_starts_each_self_committing_workflow() -> None:
     # The Tests workflow runs on every pull request and has no paths filter.
     assert "Tests" not in triggered
     assert table == triggered
+
+
+def test_every_python_version_setting_agrees_with_runtime_txt() -> None:
+    runtime = _read("runtime.txt").strip()
+    assert runtime.startswith("python-")
+    version = runtime.removeprefix("python-")
+    for workflow in WORKFLOWS:
+        for found in re.findall(r'python-version:\s*"?([0-9.]+)"?', workflow.read_text(encoding="utf-8")):
+            assert found == version, workflow.name
+    pyproject = _read("pyproject.toml")
+    assert f'target-version = "py{version.replace(".", "")}"' in pyproject
+    assert f'python_version = "{version}"' in pyproject
+    assert f"Python-{version}-" in _read("README.md")
+    assert f"Python {version}" in _read("CONTRIBUTING.md")
