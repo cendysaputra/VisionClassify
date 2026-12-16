@@ -207,7 +207,7 @@ def train_and_export(args: argparse.Namespace) -> None:
         def __len__(self) -> int:
             return len(self.indices)
 
-        def __getitem__(self, pos: int):
+        def __getitem__(self, pos: int) -> tuple[torch.Tensor, int]:
             idx = int(self.indices[pos])
             flip = self.augment and random.random() < 0.5
             tensor = torch.from_numpy(_preprocess_array(images[idx], flip=flip))
