@@ -19,7 +19,7 @@ def _percent(value: float) -> str:
     return f"{value * 100:.2f}%"
 
 
-def test_readme_cifar_accuracy_matches_metrics():
+def test_readme_cifar_accuracy_matches_metrics() -> None:
     metrics = _json("metrics.json")
     policy = metrics["app_inference"]
     accuracy = _percent(metrics["test_accuracy"][policy])
@@ -29,7 +29,7 @@ def test_readme_cifar_accuracy_matches_metrics():
     assert f"CIFAR%2010-{accuracy.replace('%', '%25')}" in README
 
 
-def test_readme_general_accuracy_matches_metrics():
+def test_readme_general_accuracy_matches_metrics() -> None:
     metrics = _json("general_metrics.json")
     top1 = _percent(metrics["all_256_top1_accuracy"])
     subset = _percent(metrics["subset_51_top1_accuracy"])
@@ -41,7 +41,7 @@ def test_readme_general_accuracy_matches_metrics():
     assert f"{metrics['images_evaluated']:,} CIFAR 100 test images" in README
 
 
-def test_readme_general_baseline_matches_metrics():
+def test_readme_general_baseline_matches_metrics() -> None:
     baseline = _json("general_metrics.json")["baseline_vit_b16"]
     for key in ("all_256_top1_accuracy", "subset_51_top1_accuracy", "all_256_top5_accuracy"):
         assert f'<td align="left">{_percent(baseline[key])}</td>' in README
@@ -57,7 +57,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def test_committed_model_matches_recorded_checksum():
+def test_committed_model_matches_recorded_checksum() -> None:
     model = ROOT / "model_vit_cifar10.onnx"
     if not model.is_file():
         pytest.skip("model_vit_cifar10.onnx missing")
@@ -69,7 +69,7 @@ def test_committed_model_matches_recorded_checksum():
     assert model.stat().st_size == metrics["model_bytes"]
 
 
-def test_cifar_metrics_are_internally_consistent():
+def test_cifar_metrics_are_internally_consistent() -> None:
     metrics = _json("metrics.json")
     policy = metrics["app_inference"]
     matrix = metrics["confusion_matrix"]
@@ -91,7 +91,7 @@ def _class_names() -> tuple[str, ...]:
     return CLASS_NAMES
 
 
-def test_cifar_provenance_belongs_to_the_committed_model():
+def test_cifar_provenance_belongs_to_the_committed_model() -> None:
     metrics = _json("metrics.json")
     train = json.loads((ROOT / metrics["provenance"]).read_text(encoding="utf-8"))
     assert train["model_sha256"] == metrics["model_sha256"]
@@ -105,7 +105,7 @@ def test_cifar_provenance_belongs_to_the_committed_model():
     assert f"other {train['val_images']:,}" in README
 
 
-def test_general_metrics_describe_the_pinned_clip_weights():
+def test_general_metrics_describe_the_pinned_clip_weights() -> None:
     import general
     from general_labels import LABELS
 

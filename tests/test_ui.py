@@ -1,7 +1,7 @@
 from ui import probability_bar_html
 
 
-def test_probability_bar_is_clamped_to_the_track():
+def test_probability_bar_is_clamped_to_the_track() -> None:
     assert 'style="width: 100.00%;"' in probability_bar_html("Kucing", 1.7)
     assert 'style="width: 0.00%;"' in probability_bar_html("Kucing", -0.2)
     html = probability_bar_html("Kucing", 0.4231)
@@ -9,14 +9,14 @@ def test_probability_bar_is_clamped_to_the_track():
     assert 'aria-valuenow="42.3"' in html
 
 
-def test_probability_bar_escapes_the_label():
+def test_probability_bar_escapes_the_label() -> None:
     html = probability_bar_html('<b>"Truk"</b>', 0.5)
     assert "<b>" not in html
     assert "&lt;b&gt;&quot;Truk&quot;&lt;/b&gt;" in html
     assert "\n" not in html
 
 
-def test_cifar_unsure_note_names_the_threshold():
+def test_cifar_unsure_note_names_the_threshold() -> None:
     from classify import LOW_CONFIDENCE_THRESHOLD
     from ui import cifar_unsure_html
 
@@ -25,7 +25,7 @@ def test_cifar_unsure_note_names_the_threshold():
     assert f"{LOW_CONFIDENCE_THRESHOLD:.0%}" in html
 
 
-def test_general_unsure_note_shows_the_escaped_nearest_guess():
+def test_general_unsure_note_shows_the_escaped_nearest_guess() -> None:
     from ui import general_unsure_html
 
     html = general_unsure_html("Kursi & <meja>", 0.0812)
@@ -33,7 +33,7 @@ def test_general_unsure_note_shows_the_escaped_nearest_guess():
     assert "Kursi &amp; &lt;meja&gt; (8.12%)" in html
 
 
-def test_ranking_html_is_one_labelled_group():
+def test_ranking_html_is_one_labelled_group() -> None:
     from classify import RankedClass
     from ui import ranking_html
 
@@ -44,7 +44,7 @@ def test_ranking_html_is_one_labelled_group():
     assert "\n" not in html
 
 
-def test_result_card_shows_optional_parts_only_when_given():
+def test_result_card_shows_optional_parts_only_when_given() -> None:
     from ui import result_card_html
 
     plain = result_card_html("Kapal", 0.9123)

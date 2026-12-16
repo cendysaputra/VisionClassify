@@ -1,4 +1,6 @@
 import io
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -28,26 +30,26 @@ from classify import (
 
 def _png_bytes(image: Image.Image, exif: bytes | None = None) -> bytes:
     buffer = io.BytesIO()
-    save_kwargs = {"format": "PNG"}
-    if exif is not None:
-        save_kwargs["exif"] = exif
-    image.save(buffer, **save_kwargs)
+    if exif is None:
+        image.save(buffer, format="PNG")
+    else:
+        image.save(buffer, format="PNG", exif=exif)
     return buffer.getvalue()
 
 
-def test_class_names_match_cifar10():
+def test_class_names_match_cifar10() -> None:
     assert len(CLASS_NAMES) == 10
     assert CLASS_NAMES[0] == "Airplane"
     assert CLASS_NAMES[-1] == "Truck"
     assert len(set(CLASS_NAMES)) == 10
 
 
-def test_model_path_uses_committed_filename():
+def test_model_path_uses_committed_filename() -> None:
     assert model_path().name == MODEL_FILENAME
-    assert model_path("/tmp").as_posix() == f"/tmp/{MODEL_FILENAME}"
+    assert model_path(Path("/tmp")).as_posix() == f"/tmp/{MODEL_FILENAME}"
 
 
-def test_load_image_applies_exif_orientation():
+def test_load_image_applies_exif_orientation() -> None:
     image = Image.new("RGB", (3, 1))
     image.putpixel((0, 0), (255, 0, 0))
     image.putpixel((1, 0), (0, 255, 0))
@@ -61,7 +63,7 @@ def test_load_image_applies_exif_orientation():
     assert loaded.getpixel((0, 2)) == (0, 0, 255)
 
 
-def test_load_image_rewinds_file_pointer():
+def test_load_image_rewinds_file_pointer() -> None:
     image = Image.new("RGB", (4, 6), (12, 34, 56))
     buffer = io.BytesIO(_png_bytes(image))
     buffer.seek(3)
@@ -70,7 +72,7 @@ def test_load_image_rewinds_file_pointer():
     assert loaded.getpixel((0, 0)) == (12, 34, 56)
 
 
-def test_load_image_converts_grayscale_and_alpha():
+def test_load_image_converts_grayscale_and_alpha() -> None:
     gray = load_image(_png_bytes(Image.new("L", (5, 5), 128)))
     assert gray.mode == "RGB"
     assert gray.getpixel((0, 0)) == (128, 128, 128)
@@ -80,7 +82,7 @@ def test_load_image_converts_grayscale_and_alpha():
     assert rgba.getpixel((0, 0)) == (10, 20, 30)
 
 
-def test_load_image_rejects_unreadable_bytes():
+def test_load_image_rejects_unreadable_bytes() -> None:
     with pytest.raises(ImageLoadError):
         load_image(b"ini bukan gambar")
     with pytest.raises(ImageLoadError):
@@ -88,7 +90,7 @@ def test_load_image_rejects_unreadable_bytes():
 
 
 @pytest.mark.parametrize("fmt", ["BMP", "TIFF", "GIF"])
-def test_load_image_rejects_formats_the_uploader_does_not_offer(fmt):
+def test_load_image_rejects_formats_the_uploader_does_not_offer(fmt: str) -> None:
     buffer = io.BytesIO()
     Image.new("RGB", (16, 16), (200, 40, 40)).save(buffer, format=fmt)
     with pytest.raises(ImageLoadError):
@@ -96,19 +98,19 @@ def test_load_image_rejects_formats_the_uploader_does_not_offer(fmt):
 
 
 @pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
-def test_load_image_accepts_uploader_formats(fmt):
+def test_load_image_accepts_uploader_formats(fmt: str) -> None:
     buffer = io.BytesIO()
     Image.new("RGB", (16, 16), (200, 40, 40)).save(buffer, format=fmt)
     assert load_image(buffer.getvalue()).size == (16, 16)
 
 
-def test_preview_limits_the_long_side():
+def test_preview_limits_the_long_side() -> None:
     preview = preview_image(Image.new("RGB", (1000, 400), (1, 2, 3)))
     assert max(preview.size) == 512
     assert preview.size[0] > preview.size[1]
 
 
-def test_square_image_matches_vit_normalization():
+def test_square_image_matches_vit_normalization() -> None:
     rng = np.random.default_rng(0)
     pixels = rng.integers(0, 256, size=(40, 40, 3), dtype=np.uint8)
     image = Image.fromarray(pixels, mode="RGB")
@@ -120,7 +122,7 @@ def test_square_image_matches_vit_normalization():
     np.testing.assert_array_equal(preprocess(image), expected)
 
 
-def test_wide_image_uses_center_instead_of_stretching_edges():
+def test_wide_image_uses_center_instead_of_stretching_edges() -> None:
     image = Image.new("RGB", (64, 32), (255, 0, 0))
     for x in range(16, 48):
         for y in range(32):
@@ -135,12 +137,12 @@ def test_wide_image_uses_center_instead_of_stretching_edges():
     assert np.all(batch[0, 0] < -0.95)
 
 
-def test_top_indices_are_descending():
+def test_top_indices_are_descending() -> None:
     probabilities = np.array([0.1, 0.7, 0.2, 0, 0, 0, 0, 0, 0, 0])
     assert top_indices(probabilities, 3) == [1, 2, 0]
 
 
-def test_summarize_prediction_reports_low_confidence():
+def test_summarize_prediction_reports_low_confidence() -> None:
     output = np.full((1, 10), 0.1)
     summary = summarize_prediction(output)
     assert summary.label in CLASS_NAMES
@@ -149,7 +151,7 @@ def test_summarize_prediction_reports_low_confidence():
     assert {item.label for item in summary.ranking} == set(CLASS_NAMES)
 
 
-def test_summarize_prediction_accepts_a_confident_vector():
+def test_summarize_prediction_accepts_a_confident_vector() -> None:
     output = np.zeros(10)
     output[3] = 1
     summary = summarize_prediction(output)
@@ -159,13 +161,13 @@ def test_summarize_prediction_accepts_a_confident_vector():
     assert summary.confidence >= LOW_CONFIDENCE_THRESHOLD
 
 
-def test_preprocess_accepts_grayscale_directly():
+def test_preprocess_accepts_grayscale_directly() -> None:
     batch = preprocess(Image.new("L", (8, 8), 255))
     assert batch.shape == (1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE)
     assert np.allclose(batch, 1.0)
 
 
-def test_load_image_reads_webp():
+def test_load_image_reads_webp() -> None:
     image = Image.new("RGB", (8, 8), (9, 8, 7))
     buffer = io.BytesIO()
     image.save(buffer, format="WEBP", lossless=True)
@@ -173,7 +175,7 @@ def test_load_image_reads_webp():
     assert loaded.getpixel((0, 0)) == (9, 8, 7)
 
 
-def test_horizontal_flip_mirrors_the_width_axis():
+def test_horizontal_flip_mirrors_the_width_axis() -> None:
     batch = np.zeros((1, 3, 2, 3), dtype=np.float32)
     batch[0, 0, 0, 0] = 1
     flipped = horizontal_flip(batch)
@@ -183,7 +185,7 @@ def test_horizontal_flip_mirrors_the_width_axis():
     assert np.shares_memory(flipped, batch) is False
 
 
-def test_softmax_normalizes_logits():
+def test_softmax_normalizes_logits() -> None:
     probs = softmax(np.array([[2.0, 2.0, 2.0]]))
     assert probs.shape == (1, 3)
     assert np.allclose(probs, 1.0 / 3.0)
@@ -191,7 +193,7 @@ def test_softmax_normalizes_logits():
         softmax(np.array([[np.nan, 0.0]]))
 
 
-def test_average_probabilities_means_the_two_views():
+def test_average_probabilities_means_the_two_views() -> None:
     views = np.array(
         [
             [1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -208,12 +210,12 @@ def test_average_probabilities_means_the_two_views():
     assert summary.confidence == pytest.approx(0.5)
 
 
-def test_average_probabilities_rejects_a_single_vector_shape():
+def test_average_probabilities_rejects_a_single_vector_shape() -> None:
     with pytest.raises(ValueError):
         average_probabilities(np.zeros(10))
 
 
-def test_class_probabilities_reject_bad_shapes_and_values():
+def test_class_probabilities_reject_bad_shapes_and_values() -> None:
     with pytest.raises(ValueError):
         class_probabilities(np.zeros(9))
     with pytest.raises(ValueError):
@@ -222,7 +224,7 @@ def test_class_probabilities_reject_bad_shapes_and_values():
         class_probabilities(np.full(10, np.nan))
 
 
-def test_tta_views_are_ordered_per_view():
+def test_tta_views_are_ordered_per_view() -> None:
     batch = np.random.default_rng(0).random((3, 3, 16, 16), dtype=np.float32)
     views = tta_views(batch, "flip")
     assert views.shape == (6, 3, 16, 16)
@@ -231,7 +233,7 @@ def test_tta_views_are_ordered_per_view():
     assert np.array_equal(tta_views(batch, "single"), batch)
 
 
-def test_every_tta_policy_starts_with_the_plain_image():
+def test_every_tta_policy_starts_with_the_plain_image() -> None:
     batch = np.random.default_rng(1).random((2, 3, 16, 16), dtype=np.float32)
     assert TTA_POLICY in TTA_POLICIES
     for name, policy in TTA_POLICIES.items():
@@ -243,7 +245,7 @@ def test_every_tta_policy_starts_with_the_plain_image():
         tta_views(batch, "tidak-ada")
 
 
-def test_load_image_caps_large_uploads():
+def test_load_image_caps_large_uploads() -> None:
     from classify import DECODE_MAX_SIDE
 
     for fmt in ("JPEG", "PNG"):
@@ -255,7 +257,7 @@ def test_load_image_caps_large_uploads():
         assert abs(loaded.width / loaded.height - 2.0) < 0.05
 
 
-def test_decode_cap_covers_later_resizes():
+def test_decode_cap_covers_later_resizes() -> None:
     import general
     from classify import DECODE_MAX_SIDE, PREVIEW_MAX_SIDE
 
@@ -263,7 +265,7 @@ def test_decode_cap_covers_later_resizes():
     assert DECODE_MAX_SIDE >= general._MAX_SIDE
 
 
-def test_load_image_scales_16_bit_grey():
+def test_load_image_scales_16_bit_grey() -> None:
     ramp = np.linspace(0, 65535, 64 * 64).reshape(64, 64).astype(np.uint16)
     loaded = np.asarray(load_image(_png_bytes(Image.fromarray(ramp))))
     assert loaded.min() == 0 and loaded.max() == 255
@@ -271,25 +273,30 @@ def test_load_image_scales_16_bit_grey():
     assert 100 < loaded.mean() < 155
 
 
+@dataclass
+class _Node:
+    name: str
+
+
 class _CifarSession:
     def __init__(self, logits: np.ndarray):
         self.logits = logits
-        self.batches = []
+        self.batches: list[tuple[int, ...]] = []
 
-    def get_inputs(self):
-        return [type("Input", (), {"name": "pixel_values"})()]
+    def get_inputs(self) -> list[_Node]:
+        return [_Node("pixel_values")]
 
-    def get_outputs(self):
-        return [type("Output", (), {"name": "logits"})()]
+    def get_outputs(self) -> list[_Node]:
+        return [_Node("logits")]
 
-    def run(self, names, feeds):
-        assert names == ["logits"]
-        batch = feeds["pixel_values"]
+    def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        assert output_names == ["logits"]
+        batch = input_feed["pixel_values"]
         self.batches.append(batch.shape)
         return [np.repeat(self.logits[np.newaxis, :], batch.shape[0], axis=0)]
 
 
-def test_cifar_backend_sends_one_view_per_policy_entry():
+def test_cifar_backend_sends_one_view_per_policy_entry() -> None:
     from classify import CifarBackend
 
     logits = np.zeros(len(CLASS_NAMES), dtype=np.float32)
@@ -311,7 +318,7 @@ def test_cifar_backend_sends_one_view_per_policy_entry():
 
 
 @pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")
-def test_load_image_refuses_images_over_the_pixel_limit_before_decoding(monkeypatch):
+def test_load_image_refuses_images_over_the_pixel_limit_before_decoding(monkeypatch: pytest.MonkeyPatch) -> None:
     import classify
 
     # 11 x 10 = 110 pixels: above a limit of 100, but below the 2x point where
@@ -328,7 +335,7 @@ def test_load_image_refuses_images_over_the_pixel_limit_before_decoding(monkeypa
     assert load_image(small.getvalue()).size == (10, 10)
 
 
-def test_preprocess_shrinks_large_images_before_the_final_resize():
+def test_preprocess_shrinks_large_images_before_the_final_resize() -> None:
     # A 1024 px square (the decode cap) is first reduced to PREVIEW_MAX_SIDE, then
     # to the model size; the result must still be one normalized 224 x 224 batch.
     batch = preprocess(Image.new("RGB", (1024, 1024), (255, 0, 0)))
@@ -336,19 +343,19 @@ def test_preprocess_shrinks_large_images_before_the_final_resize():
     assert np.allclose(batch[0, 0], 1.0) and np.allclose(batch[0, 1], -1.0)
 
 
-def test_horizontal_flip_rejects_a_batch_without_four_axes():
+def test_horizontal_flip_rejects_a_batch_without_four_axes() -> None:
     with pytest.raises(ValueError):
         horizontal_flip(np.zeros((3, 224, 224), dtype=np.float32))
 
 
-def test_average_probabilities_rejects_non_finite_values():
+def test_average_probabilities_rejects_non_finite_values() -> None:
     views = np.full((2, len(CLASS_NAMES)), 0.1)
     views[1, 3] = np.nan
     with pytest.raises(ValueError):
         average_probabilities(views)
 
 
-def test_top_indices_handles_empty_input_and_non_positive_k():
+def test_top_indices_handles_empty_input_and_non_positive_k() -> None:
     assert top_indices(np.array([]), 3) == []
     assert top_indices(np.array([0.2, 0.8]), 0) == []
     assert top_indices(np.array([0.2, 0.8]), 5) == [1, 0]

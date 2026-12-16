@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import train_cifar10  # noqa: E402
 
 
-def test_stratified_split_is_balanced_disjoint_and_deterministic():
+def test_stratified_split_is_balanced_disjoint_and_deterministic() -> None:
     labels = np.repeat(np.arange(10, dtype=np.int64), 50)
     train_a, val_a = train_cifar10.stratified_split_indices(labels, val_size=100, seed=42)
     train_b, val_b = train_cifar10.stratified_split_indices(labels, val_size=100, seed=42)
@@ -26,7 +26,7 @@ def test_stratified_split_is_balanced_disjoint_and_deterministic():
         assert int((labels[train_a] == cls).sum()) == 40
 
 
-def test_stratified_split_rejects_bad_val_size():
+def test_stratified_split_rejects_bad_val_size() -> None:
     labels = np.repeat(np.arange(10, dtype=np.int64), 5)
     with pytest.raises(ValueError):
         train_cifar10.stratified_split_indices(labels, val_size=0)
@@ -36,7 +36,7 @@ def test_stratified_split_rejects_bad_val_size():
         train_cifar10.stratified_split_indices(labels, val_size=50)
 
 
-def test_train_batches_never_include_test_batch():
+def test_train_batches_never_include_test_batch() -> None:
     assert train_cifar10.TRAIN_BATCH_FILES == (
         "data_batch_1",
         "data_batch_2",
@@ -47,7 +47,7 @@ def test_train_batches_never_include_test_batch():
     assert all("test" not in name for name in train_cifar10.TRAIN_BATCH_FILES)
 
 
-def test_provenance_record_marks_test_split_untouched(tmp_path):
+def test_provenance_record_marks_test_split_untouched(tmp_path: Path) -> None:
     model_file = tmp_path / "model_vit_cifar10.onnx"
     record = train_cifar10.build_provenance_record(
         output_path=model_file,

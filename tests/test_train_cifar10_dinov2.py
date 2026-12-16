@@ -10,10 +10,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import train_cifar10_dinov2 as trainer  # noqa: E402
 
 
-def test_shard_slice_partitions_total_without_gaps_or_overlap():
+def test_shard_slice_partitions_total_without_gaps_or_overlap() -> None:
     total = 50000
     num_shards = 20
-    covered = []
+    covered: list[int] = []
     for idx in range(num_shards):
         start, end = trainer.shard_slice(total, idx, num_shards)
         assert start < end
@@ -21,7 +21,7 @@ def test_shard_slice_partitions_total_without_gaps_or_overlap():
     assert covered == list(range(total))
 
 
-def test_shard_slice_rejects_invalid_arguments():
+def test_shard_slice_rejects_invalid_arguments() -> None:
     with pytest.raises(ValueError):
         trainer.shard_slice(100, -1, 4)
     with pytest.raises(ValueError):
@@ -30,7 +30,7 @@ def test_shard_slice_rejects_invalid_arguments():
         trainer.shard_slice(100, 0, 0)
 
 
-def test_fold_standard_scaler_matches_separate_transform():
+def test_fold_standard_scaler_matches_separate_transform() -> None:
     rng = np.random.default_rng(7)
     x = rng.normal(loc=3.0, scale=2.5, size=(16, 12)).astype(np.float32)
     mean = x.mean(axis=0)
@@ -44,7 +44,7 @@ def test_fold_standard_scaler_matches_separate_transform():
     np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-4)
 
 
-def test_preprocess_batch_matches_classify_preprocess():
+def test_preprocess_batch_matches_classify_preprocess() -> None:
     from PIL import Image
 
     from classify import preprocess

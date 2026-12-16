@@ -16,14 +16,14 @@ from classify import Prediction, RankedClass  # noqa: E402
 class _Backend:
     def __init__(self, prediction: Prediction):
         self.prediction = prediction
-        self.sizes = []
+        self.sizes: list[tuple[int, int]] = []
 
-    def predict(self, image):
+    def predict(self, image: Image.Image) -> Prediction:
         self.sizes.append(image.size)
         return self.prediction
 
 
-def _prediction(label="Kapal", confidence=0.91, low=False) -> Prediction:
+def _prediction(label: str = "Kapal", confidence: float = 0.91, low: bool = False) -> Prediction:
     ranking = (
         RankedClass(label, confidence),
         RankedClass("Truk", 0.06),
@@ -32,7 +32,7 @@ def _prediction(label="Kapal", confidence=0.91, low=False) -> Prediction:
     return Prediction(label, confidence, low, ranking)
 
 
-def _png(path: Path, size=(40, 30)) -> Path:
+def _png(path: Path, size: tuple[int, int] = (40, 30)) -> Path:
     buffer = io.BytesIO()
     Image.new("RGB", size, (20, 40, 60)).save(buffer, format="PNG")
     path.write_bytes(buffer.getvalue())
@@ -40,13 +40,13 @@ def _png(path: Path, size=(40, 30)) -> Path:
 
 
 @pytest.fixture
-def backend(monkeypatch):
+def backend(monkeypatch: pytest.MonkeyPatch) -> _Backend:
     fake = _Backend(_prediction())
     monkeypatch.setattr(predict, "load_cifar_backend", lambda: fake)
     return fake
 
 
-def test_prints_one_line_per_image(tmp_path, backend, capsys):
+def test_prints_one_line_per_image(tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]) -> None:
     first = _png(tmp_path / "a.png")
     second = _png(tmp_path / "b.png", size=(10, 10))
     assert predict.main([str(first), str(second)]) == 0
@@ -55,12 +55,12 @@ def test_prints_one_line_per_image(tmp_path, backend, capsys):
     assert backend.sizes == [(40, 30), (10, 10)]
 
 
-def test_unsure_predictions_are_marked():
+def test_unsure_predictions_are_marked() -> None:
     line = predict.format_prediction(Path("x.png"), _prediction(confidence=0.3, low=True))
     assert line == "x.png: Kapal (30.00%) [tidak yakin]"
 
 
-def test_top_lists_the_next_guesses(tmp_path, backend, capsys):
+def test_top_lists_the_next_guesses(tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]) -> None:
     image = _png(tmp_path / "a.png")
     assert predict.main([str(image), "--top", "3"]) == 0
     assert capsys.readouterr().out.splitlines() == [
@@ -70,13 +70,13 @@ def test_top_lists_the_next_guesses(tmp_path, backend, capsys):
     ]
 
 
-def test_top_must_be_positive(tmp_path, backend):
+def test_top_must_be_positive(tmp_path: Path, backend: _Backend) -> None:
     with pytest.raises(SystemExit) as exit_info:
         predict.main([str(_png(tmp_path / "a.png")), "--top", "0"])
     assert exit_info.value.code == 2
 
 
-def test_json_output_lists_every_file(tmp_path, backend, capsys):
+def test_json_output_lists_every_file(tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]) -> None:
     import json
 
     first = _png(tmp_path / "a.png")
@@ -93,7 +93,11 @@ def test_json_output_lists_every_file(tmp_path, backend, capsys):
     }
 
 
-def test_umum_mode_uses_the_general_backend(tmp_path, monkeypatch, capsys):
+def test_umum_mode_uses_the_general_backend(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
     monkeypatch.setattr(predict, "load_cifar_backend", lambda: pytest.fail("CIFAR-10 loaded"))
     image = _png(tmp_path / "rumah.png")
@@ -101,7 +105,7 @@ def test_umum_mode_uses_the_general_backend(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().out.strip() == f"{image}: Rumah (53.00%)"
 
 
-def test_folders_expand_to_their_images(tmp_path, backend, capsys):
+def test_folders_expand_to_their_images(tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]) -> None:
     folder = tmp_path / "foto"
     folder.mkdir()
     _png(folder / "b.PNG")
@@ -114,7 +118,11 @@ def test_folders_expand_to_their_images(tmp_path, backend, capsys):
     assert printed == [str(folder / "a.png"), str(folder / "b.PNG")]
 
 
-def test_bad_files_are_reported_and_set_the_exit_code(tmp_path, backend, capsys):
+def test_bad_files_are_reported_and_set_the_exit_code(
+    tmp_path: Path,
+    backend: _Backend,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     good = _png(tmp_path / "a.png")
     broken = tmp_path / "rusak.png"
     broken.write_bytes(b"bukan gambar")
@@ -127,7 +135,11 @@ def test_bad_files_are_reported_and_set_the_exit_code(tmp_path, backend, capsys)
     assert errors[1].startswith(f"{missing}: ")
 
 
-def test_empty_folder_fails_before_loading_a_model(tmp_path, monkeypatch, capsys):
+def test_empty_folder_fails_before_loading_a_model(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     monkeypatch.setattr(predict, "load_backend", lambda mode: pytest.fail("model loaded"))
     with pytest.raises(SystemExit) as exit_info:
         predict.main([str(tmp_path)])

@@ -4,7 +4,7 @@ from PIL import Image
 from classify import CLASS_NAMES, load_cifar_backend, model_path
 
 
-def test_saved_model_outputs_a_probability_distribution():
+def test_saved_model_outputs_a_probability_distribution() -> None:
     pytest.importorskip("onnxruntime")
 
     path = model_path()
