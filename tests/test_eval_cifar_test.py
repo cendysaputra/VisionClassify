@@ -51,3 +51,37 @@ def test_preprocess_batch_matches_the_app_for_cifar_sized_images() -> None:
         # The eval must see exactly what the app feeds the model for the same picture.
         np.testing.assert_array_equal(row, preprocess(Image.fromarray(raw))[0])
 
+
+class _ColorBackend:
+    """Predicts class (pixel value % 10) for flat-coloured images and records batch sizes."""
+
+    def __init__(self) -> None:
+        self.batch_sizes: list[int] = []
+
+    def predict_logits(self, batch: np.ndarray) -> np.ndarray:
+        self.batch_sizes.append(len(batch))
+        pixel = np.rint((batch[:, 0, 0, 0] * 0.5 + 0.5) * 255).astype(np.int64)
+        logits = np.zeros((len(batch), 10), dtype=np.float32)
+        logits[np.arange(len(batch)), pixel % 10] = 5.0
+        return logits
+
+
+def _flat_images(values: list[int]) -> np.ndarray:
+    return np.stack([np.full((32, 32, 3), value, dtype=np.uint8) for value in values])
+
+
+def test_predict_returns_one_class_per_image_for_every_policy(capsys: pytest.CaptureFixture[str]) -> None:
+    values = [10, 21, 32, 43, 54]
+    backend = _ColorBackend()
+    predicted = evaluator.predict(backend, _flat_images(values), batch_size=4, policies=("single", "flip"))
+    expected = [value % 10 for value in values]
+    assert predicted["single"].tolist() == expected
+    assert predicted["flip"].tolist() == expected
+    assert "[flip] 5/5" in capsys.readouterr().out
+
+
+def test_predict_keeps_views_times_images_within_the_batch_size() -> None:
+    backend = _ColorBackend()
+    evaluator.predict(backend, _flat_images([1, 2, 3, 4, 5]), batch_size=4, policies=("flip",))
+    # Two views per image: two images (four views) per call, then the last one.
+    assert backend.batch_sizes == [4, 4, 2]
