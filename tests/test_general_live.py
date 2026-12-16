@@ -10,6 +10,7 @@ import pytest
 from PIL import Image
 
 import general
+from classify import Prediction
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("GENERAL_LIVE") != "1",
@@ -17,19 +18,21 @@ pytestmark = pytest.mark.skipif(
 )
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+# What general.load_backend() returns.
+LiveBackend = general.GeneralBackend | general._FixedBackend
 
 
 @pytest.fixture(scope="module")
-def backend():
+def backend() -> LiveBackend:
     return general.load_backend()
 
 
-def _predict(backend, name: str):
+def _predict(backend: LiveBackend, name: str) -> Prediction:
     with Image.open(FIXTURES / name) as image:
         return backend.predict(image.convert("RGB"))
 
 
-def test_person_photo_is_a_person(backend):
+def test_person_photo_is_a_person(backend: LiveBackend) -> None:
     prediction = _predict(backend, "person.jpg")
     assert prediction.label in {"Pria", "Orang", "Wanita"}
     assert not prediction.low_confidence
@@ -37,21 +40,21 @@ def test_person_photo_is_a_person(backend):
     assert prediction.ranking[0].probability > prediction.ranking[1].probability
 
 
-def test_house_photo_is_a_house(backend):
+def test_house_photo_is_a_house(backend: LiveBackend) -> None:
     prediction = _predict(backend, "house.jpg")
     assert prediction.label in {"Rumah", "Pondok"}
     assert not prediction.low_confidence
     assert prediction.ranking[0].probability > prediction.ranking[1].probability
 
 
-def test_rock_photo_is_a_rock(backend):
+def test_rock_photo_is_a_rock(backend: LiveBackend) -> None:
     prediction = _predict(backend, "rock.jpg")
     assert prediction.label == "Batu"
     assert not prediction.low_confidence
     assert prediction.ranking[0].probability > prediction.ranking[1].probability
 
 
-def test_noise_is_not_sure(backend):
+def test_noise_is_not_sure(backend: LiveBackend) -> None:
     rng = np.random.default_rng(0)
     image = Image.fromarray(rng.integers(0, 256, (256, 256, 3), dtype=np.uint8))
     prediction = backend.predict(image)
