@@ -39,3 +39,15 @@ def test_per_class_is_recall_per_true_class() -> None:
     assert list(scores) == list(CLASS_NAMES)
     assert scores[CLASS_NAMES[0]] == pytest.approx(0.25)
     assert all(scores[name] == 1.0 for name in CLASS_NAMES[1:])
+
+
+def test_preprocess_batch_matches_the_app_for_cifar_sized_images() -> None:
+    rng = np.random.default_rng(0)
+    images = rng.integers(0, 256, (3, 32, 32, 3), dtype=np.uint8)
+    batch = evaluator.preprocess_batch(images)
+    assert batch.shape == (3, 3, 224, 224)
+    assert batch.dtype == np.float32
+    for raw, row in zip(images, batch, strict=True):
+        # The eval must see exactly what the app feeds the model for the same picture.
+        np.testing.assert_array_equal(row, preprocess(Image.fromarray(raw))[0])
+
