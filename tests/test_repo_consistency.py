@@ -88,3 +88,11 @@ def test_every_python_version_setting_agrees_with_runtime_txt() -> None:
     assert f'python_version = "{version}"' in pyproject
     assert f"Python-{version}-" in _read("README.md")
     assert f"Python {version}" in _read("CONTRIBUTING.md")
+
+
+def test_readme_upload_limit_matches_the_streamlit_config() -> None:
+    config = _read(".streamlit/config.toml")
+    limit = re.search(r"^maxUploadSize = (\d+)$", config, re.M)
+    assert limit is not None
+    assert f"The upload limit ({limit.group(1)} MB)" in _read("README.md")
+
