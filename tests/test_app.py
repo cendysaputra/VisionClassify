@@ -1,6 +1,8 @@
 import io
 from pathlib import Path
+from typing import Never
 
+import pytest
 import streamlit as st
 from PIL import Image
 from streamlit.testing.v1 import AppTest
@@ -24,7 +26,7 @@ def _app() -> AppTest:
     return app
 
 
-def test_home_explains_the_input_and_lists_classes():
+def test_home_explains_the_input_and_lists_classes() -> None:
     app = _app()
     assert not app.exception
     assert app.title[0].value == "Klasifikasi Gambar"
@@ -41,7 +43,7 @@ def test_home_explains_the_input_and_lists_classes():
         assert name in footer
 
 
-def test_valid_upload_shows_a_prediction():
+def test_valid_upload_shows_a_prediction() -> None:
     app = _app()
     app.file_uploader[0].upload("objek.png", _png_bytes(), "image/png")
     app.run()
@@ -63,7 +65,7 @@ def test_valid_upload_shows_a_prediction():
             assert not line.startswith(" ")
 
 
-def test_invalid_upload_is_rejected_without_a_traceback():
+def test_invalid_upload_is_rejected_without_a_traceback() -> None:
     app = _app()
     app.file_uploader[0].upload("rusak.png", b"bukan gambar", "image/png")
     app.run()
@@ -73,7 +75,7 @@ def test_invalid_upload_is_rejected_without_a_traceback():
     assert "tidak dapat dibaca" in app.error[0].value
 
 
-def _umum_app(monkeypatch, mock_kind: str) -> AppTest:
+def _umum_app(monkeypatch: pytest.MonkeyPatch, mock_kind: str) -> AppTest:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", mock_kind)
     st.cache_resource.clear()
     app = AppTest.from_file(APP_PATH, default_timeout=60)
@@ -85,7 +87,7 @@ def _umum_app(monkeypatch, mock_kind: str) -> AppTest:
     return app
 
 
-def test_umum_mode_shows_top_five(monkeypatch):
+def test_umum_mode_shows_top_five(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "sure")
     try:
         assert not app.exception
@@ -113,7 +115,7 @@ def test_umum_mode_shows_top_five(monkeypatch):
         st.cache_resource.clear()
 
 
-def test_umum_low_confidence_says_not_sure(monkeypatch):
+def test_umum_low_confidence_says_not_sure(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "unsure")
     try:
         app.file_uploader[0].upload("abstrak.png", _png_bytes(), "image/png")
@@ -133,7 +135,7 @@ def test_umum_low_confidence_says_not_sure(monkeypatch):
         st.cache_resource.clear()
 
 
-def test_umum_invalid_upload_is_rejected(monkeypatch):
+def test_umum_invalid_upload_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "sure")
     try:
         app.file_uploader[0].upload("rusak.png", b"bukan gambar", "image/png")
@@ -146,7 +148,7 @@ def test_umum_invalid_upload_is_rejected(monkeypatch):
         st.cache_resource.clear()
 
 
-def test_switching_back_to_cifar_releases_the_general_model(monkeypatch):
+def test_switching_back_to_cifar_releases_the_general_model(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "sure")
     try:
         assert app.session_state["loaded_model_kind"] == "Umum"
@@ -165,7 +167,7 @@ def test_switching_back_to_cifar_releases_the_general_model(monkeypatch):
         st.cache_resource.clear()
 
 
-def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch):
+def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch: pytest.MonkeyPatch) -> None:
     import classify
 
     monkeypatch.setattr(classify, "MODEL_FILENAME", "tidak-ada.onnx")
@@ -180,7 +182,7 @@ def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch):
         st.cache_resource.clear()
 
 
-def test_switching_to_umum_releases_the_cifar_model(monkeypatch):
+def test_switching_to_umum_releases_the_cifar_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
     st.cache_resource.clear()
     try:
@@ -196,7 +198,7 @@ def test_switching_to_umum_releases_the_cifar_model(monkeypatch):
         st.cache_resource.clear()
 
 
-def test_umum_model_failure_shows_its_message_instead_of_an_uploader(monkeypatch):
+def test_umum_model_failure_shows_its_message_instead_of_an_uploader(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "kadang")
     try:
         assert not app.exception
@@ -208,10 +210,10 @@ def test_umum_model_failure_shows_its_message_instead_of_an_uploader(monkeypatch
         st.cache_resource.clear()
 
 
-def _upload_with_failing_prediction(monkeypatch, error: Exception) -> AppTest:
+def _upload_with_failing_prediction(monkeypatch: pytest.MonkeyPatch, error: Exception) -> AppTest:
     import classify
 
-    def fail(self, image, policy=classify.TTA_POLICY):
+    def fail(self: classify.CifarBackend, image: Image.Image, policy: str = classify.TTA_POLICY) -> Never:
         raise error
 
     monkeypatch.setattr(classify.CifarBackend, "predict", fail)
@@ -224,7 +226,7 @@ def _upload_with_failing_prediction(monkeypatch, error: Exception) -> AppTest:
     return app
 
 
-def test_unexpected_prediction_error_shows_a_generic_message(monkeypatch):
+def test_unexpected_prediction_error_shows_a_generic_message(monkeypatch: pytest.MonkeyPatch) -> None:
     try:
         app = _upload_with_failing_prediction(monkeypatch, RuntimeError("onnx meledak"))
         assert not app.exception
@@ -234,7 +236,7 @@ def test_unexpected_prediction_error_shows_a_generic_message(monkeypatch):
         st.cache_data.clear()
 
 
-def test_general_model_error_message_is_shown_as_written(monkeypatch):
+def test_general_model_error_message_is_shown_as_written(monkeypatch: pytest.MonkeyPatch) -> None:
     import general
 
     try:
@@ -247,10 +249,10 @@ def test_general_model_error_message_is_shown_as_written(monkeypatch):
         st.cache_data.clear()
 
 
-def test_cifar_model_that_fails_to_load_shows_a_retry_message(monkeypatch):
+def test_cifar_model_that_fails_to_load_shows_a_retry_message(monkeypatch: pytest.MonkeyPatch) -> None:
     import classify
 
-    def broken(path=None):
+    def broken(path: Path | None = None) -> Never:
         raise RuntimeError("berkas ONNX rusak")
 
     # app.py imports load_cifar_backend by name on every script run, so the
