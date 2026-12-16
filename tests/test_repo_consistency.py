@@ -141,3 +141,15 @@ def test_readme_command_line_examples_are_valid_arguments() -> None:
     parser = predict.build_parser()
     for command in commands:
         parser.parse_args(shlex.split(command)[2:])
+
+
+def test_readme_label_count_matches_the_label_list() -> None:
+    from general_labels import LABELS
+
+    count = len(LABELS)
+    readme = _read("README.md")
+    assert f"Recognizes {count} everyday objects" in readme
+    assert f"<b>General Mode</b> ({count} labels)" in readme
+    assert f"also appear in the {count} labels" in readme
+    assert f"{count} Label Top 1" in readme
+    assert f"{count} Label Top 5" in readme
