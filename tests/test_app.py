@@ -267,3 +267,18 @@ def test_cifar_model_that_fails_to_load_shows_a_retry_message(monkeypatch: pytes
         assert not app.file_uploader
     finally:
         st.cache_resource.clear()
+
+
+def test_upload_result_caches_are_bounded() -> None:
+    import ast
+
+    tree = ast.parse(Path(APP_PATH).read_text(encoding="utf-8"))
+    bounded = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for decorator in node.decorator_list:
+            if isinstance(decorator, ast.Call) and ast.unparse(decorator.func) == "st.cache_data":
+                bounded[node.name] = any(keyword.arg == "max_entries" for keyword in decorator.keywords)
+    # Every cached result holds an image preview; an unbounded cache grows with every upload.
+    assert bounded == {"classify_upload": True, "classify_upload_general": True}
