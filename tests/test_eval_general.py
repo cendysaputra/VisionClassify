@@ -49,3 +49,20 @@ def test_score_pack_counts_top1_top5_and_the_subset() -> None:
     assert scores["per_category_top1"] == {"Buildings": 1.0, "Food": 0.0, "Nature": 0.0}
     assert scores["per_category_top5"] == {"Buildings": 1.0, "Food": 0.0, "Nature": 1.0}
 
+
+def test_score_pack_takes_the_best_prompt_row_of_each_label() -> None:
+    count = len(LABELS)
+    rock = _index("rock")
+    # Two rows for every label; the rock's second row is the one that matches.
+    prompts = np.zeros((2 * count, count + 1), dtype=np.float32)
+    prompts[np.arange(count), np.arange(count)] = 1.0
+    prompts[count + rock, count] = 1.0
+    label_index = np.concatenate([np.arange(count), np.arange(count)])
+    embeds = np.zeros((1, count + 1), dtype=np.float32)
+    embeds[0, count] = 1.0
+    scores = evaluator._score_pack(
+        embeds, np.array([rock]), np.ones(count, dtype=bool), prompts, label_index
+    )
+    assert scores["top1_256"] == 1
+    assert scores["top1_51"] == 1
+
