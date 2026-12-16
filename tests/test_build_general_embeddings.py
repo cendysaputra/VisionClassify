@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import sys
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -91,3 +94,51 @@ def test_encode_rejects_prompts_that_do_not_fill_the_context() -> None:
 def test_unit_refuses_an_empty_embedding() -> None:
     with pytest.raises(SystemExit, match="Empty text embedding"):
         builder._unit(np.array([[3.0, 4.0], [0.0, 0.0]], dtype=np.float32))
+
+
+class _Response(io.BytesIO):
+    pass
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, payload: bytes) -> list[str]:
+    requested: list[str] = []
+
+    def urlopen(request: urllib.request.Request, timeout: float) -> _Response:
+        requested.append(request.full_url)
+        return _Response(payload)
+
+    monkeypatch.setattr(builder.urllib.request, "urlopen", urlopen)
+    return requested
+
+
+def test_cache_file_prefers_the_environment_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    local = tmp_path / "text.onnx"
+    monkeypatch.setenv("CLIP_TEXT_ONNX", str(local))
+    requested = _serve(monkeypatch, b"")
+    assert builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", "0" * 64) == local
+    assert requested == []
+
+
+def test_cache_file_downloads_once_and_reuses_a_verified_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CLIP_TEXT_ONNX", raising=False)
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
+    digest = hashlib.sha256(b"bobot").hexdigest()
+    requested = _serve(monkeypatch, b"bobot")
+    first = builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", digest)
+    second = builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", digest)
+    assert first == second == tmp_path / "t.onnx"
+    assert first.read_bytes() == b"bobot"
+    assert requested == ["https://example.invalid/t"]
+
+
+def test_cache_file_keeps_nothing_when_the_checksum_is_wrong(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CLIP_TEXT_ONNX", raising=False)
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
+    _serve(monkeypatch, b"diubah")
+    with pytest.raises(SystemExit, match="SHA-256 mismatch"):
+        builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", "0" * 64)
+    assert list(tmp_path.iterdir()) == []
