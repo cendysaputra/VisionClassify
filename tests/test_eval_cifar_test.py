@@ -152,3 +152,14 @@ def test_load_test_rejects_a_batch_of_the_wrong_size(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="Unexpected test shape"):
         evaluator.load_test(tmp_path)
 
+
+def test_archive_members_that_leave_the_data_folder_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir()
+    archive = _archive(root / "cifar-10-python.tar.gz", {"../lolos.txt": b"x"})
+    monkeypatch.setattr(evaluator, "CIFAR_MD5", evaluator.file_digest(archive, "md5"))
+    with pytest.raises(tarfile.OutsideDestinationError):
+        evaluator.ensure_test_batch(root)
+    assert not (tmp_path / "lolos.txt").exists()
