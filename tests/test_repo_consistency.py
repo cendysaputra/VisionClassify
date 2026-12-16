@@ -125,3 +125,19 @@ def test_every_entry_point_accepts_the_same_image_types() -> None:
     # Pillow decodes .jpg and .jpeg as JPEG.
     assert {"JPEG" if kind in ("jpg", "jpeg") else kind.upper() for kind in upload_types} == set(formats)
     assert "JPG, PNG, or WEBP" in _read("README.md")
+
+
+def test_readme_command_line_examples_are_valid_arguments() -> None:
+    import shlex
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import predict
+
+    readme = _read("README.md")
+    section = readme.split("## Command Line", 1)[1].split("## ", 1)[0]
+    commands = [line.split("#", 1)[0] for line in section.splitlines() if line.startswith("python scripts/predict.py")]
+    assert len(commands) >= 3
+    parser = predict.build_parser()
+    for command in commands:
+        parser.parse_args(shlex.split(command)[2:])
