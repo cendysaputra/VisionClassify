@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,3 +43,51 @@ def test_ensemble_averages_every_template_into_one_row() -> None:
 @pytest.mark.parametrize(("name", "article"), [("apple", "an"), ("car", "a"), ("Umbrella", "an")])
 def test_article_follows_the_first_letter(name: str, article: str) -> None:
     assert builder._article(name) == article
+
+
+class _Encoding:
+    def __init__(self, ids: list[int]) -> None:
+        self.ids = ids
+
+
+class _Tokenizer:
+    """Pads every prompt to the context length, or to a wrong length when asked."""
+
+    def __init__(self, length: int = builder.CONTEXT_LENGTH) -> None:
+        self.length = length
+
+    def encode(self, prompt: str) -> _Encoding:
+        ids = [len(prompt)] + [builder.PAD_ID] * (self.length - 1)
+        return _Encoding(ids)
+
+
+class _TextSession:
+    def __init__(self) -> None:
+        self.batch_sizes: list[int] = []
+
+    def run(self, names: list[str], feeds: dict[str, np.ndarray]) -> list[np.ndarray]:
+        assert names == ["text_embeds"]
+        ids = feeds["input_ids"]
+        assert ids.dtype == np.int64
+        self.batch_sizes.append(len(ids))
+        # A vector of length 2 * prompt length, so every row has a different norm.
+        return [np.repeat(ids[:, :1].astype(np.float32) * 2, 3, axis=1)]
+
+
+def test_embed_batches_prompts_and_returns_unit_vectors() -> None:
+    session = _TextSession()
+    prompts = [f"a photo of {'x' * index}." for index in range(5)]
+    vectors = builder._embed(session, _Tokenizer(), prompts, batch=2)
+    assert session.batch_sizes == [2, 2, 1]
+    assert vectors.shape == (5, 3)
+    np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1.0, rtol=1e-6)
+
+
+def test_encode_rejects_prompts_that_do_not_fill_the_context() -> None:
+    with pytest.raises(SystemExit, match="Token length"):
+        builder._encode(_Tokenizer(length=builder.CONTEXT_LENGTH + 1), ["a photo of a cat."])
+
+
+def test_unit_refuses_an_empty_embedding() -> None:
+    with pytest.raises(SystemExit, match="Empty text embedding"):
+        builder._unit(np.array([[3.0, 4.0], [0.0, 0.0]], dtype=np.float32))
