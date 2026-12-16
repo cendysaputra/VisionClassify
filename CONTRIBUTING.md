@@ -17,7 +17,7 @@ Python 3.11 matches `runtime.txt` and CI.
 ```bash
 pytest --cov     # unit and app tests, with coverage of the app modules (fails below 95%)
 ruff check .     # lint, same pinned version as CI
-mypy             # types for the app modules, scripts/predict.py and the tests
+mypy             # types for the app modules, scripts/predict.py, scripts/train_cifar10.py and the tests
 ```
 
 `GENERAL_LIVE=1 pytest tests/test_general_live.py` downloads the 307 MB CLIP model once and

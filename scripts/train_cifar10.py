@@ -63,6 +63,9 @@ def ensure_cifar10_train_batches(root: Path) -> Path:
         urllib.request.urlretrieve(CIFAR10_URL, archive)
     actual_md5 = _hash_file(archive, "md5")
     if actual_md5 != CIFAR10_MD5:
+        # Delete it, as the eval scripts do, so the next run downloads it again
+        # instead of failing on the same broken file.
+        archive.unlink()
         raise RuntimeError(f"CIFAR-10 archive MD5 mismatch: {actual_md5} != {CIFAR10_MD5}")
     with tarfile.open(archive) as tar:
         # The "data" filter refuses absolute paths, ".." and links that leave root.
@@ -204,7 +207,7 @@ def train_and_export(args: argparse.Namespace) -> None:
         def __len__(self) -> int:
             return len(self.indices)
 
-        def __getitem__(self, pos: int):
+        def __getitem__(self, pos: int) -> tuple[torch.Tensor, int]:
             idx = int(self.indices[pos])
             flip = self.augment and random.random() < 0.5
             tensor = torch.from_numpy(_preprocess_array(images[idx], flip=flip))

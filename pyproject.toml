@@ -21,9 +21,19 @@ select = ["E", "F", "W", "B", "UP", "I"]
 
 [tool.mypy]
 python_version = "3.11"
-# The app and the command line tool. The training and evaluation scripts are
-# left out: editing them retriggers the model workflows (see ruff's note above).
-files = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py", "tests"]
+# The app, the command line tool, the ViT-Small training script (no workflow
+# runs it) and the tests. The other training and evaluation scripts are left
+# out: editing them retriggers the model workflows (see ruff's note above).
+files = [
+    "app.py",
+    "ui.py",
+    "classify.py",
+    "general.py",
+    "general_labels.py",
+    "scripts/predict.py",
+    "scripts/train_cifar10.py",
+    "tests",
+]
 # Tests import the scripts by module name after putting scripts/ on sys.path.
 mypy_path = "scripts"
 warn_unused_ignores = true
@@ -40,7 +50,7 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 # The training and evaluation scripts the tests import: read their types, but
 # report nothing inside them (see the note on `files`).
-module = ["train_cifar10", "train_cifar10_dinov2", "eval_cifar_test", "eval_general", "build_general_embeddings", "make_process_gif"]
+module = ["train_cifar10_dinov2", "eval_cifar_test", "eval_general", "build_general_embeddings", "make_process_gif"]
 follow_imports = "silent"
 
 [[tool.mypy.overrides]]
