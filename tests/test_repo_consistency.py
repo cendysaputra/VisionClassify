@@ -96,3 +96,7 @@ def test_readme_upload_limit_matches_the_streamlit_config() -> None:
     assert limit is not None
     assert f"The upload limit ({limit.group(1)} MB)" in _read("README.md")
 
+
+def test_readme_streamlit_badge_matches_the_pin() -> None:
+    major_minor = ".".join(_requirement_pins()["streamlit"].split(".")[:2])
+    assert f"Streamlit-{major_minor}-" in _read("README.md")
