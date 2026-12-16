@@ -23,7 +23,9 @@ select = ["E", "F", "W", "B", "UP", "I"]
 python_version = "3.11"
 # The app and the command line tool. The training and evaluation scripts are
 # left out: editing them retriggers the model workflows (see ruff's note above).
-files = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py"]
+files = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py", "tests"]
+# Tests import the scripts by module name after putting scripts/ on sys.path.
+mypy_path = "scripts"
 warn_unused_ignores = true
 # Every function in the checked files is annotated; keep it that way.
 disallow_untyped_defs = true
@@ -33,6 +35,17 @@ warn_redundant_casts = true
 [[tool.mypy.overrides]]
 # onnxruntime ships no type information; classify.OnnxSession types what is used.
 module = ["onnxruntime", "onnxruntime.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# The training and evaluation scripts the tests import: read their types, but
+# report nothing inside them (see the note on `files`).
+module = ["train_cifar10", "train_cifar10_dinov2", "eval_cifar_test", "eval_general", "build_general_embeddings", "make_process_gif"]
+follow_imports = "silent"
+
+[[tool.mypy.overrides]]
+# Training-only packages the scripts import; not installed for the unit tests.
+module = ["torch", "torch.*", "transformers", "transformers.*", "tokenizers"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
