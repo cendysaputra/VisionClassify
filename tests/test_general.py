@@ -1,5 +1,12 @@
+from __future__ import annotations
+
 import io
 import sys
+import types
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Never
 
 import numpy as np
 import pytest
@@ -14,14 +21,14 @@ from general import (
     preprocess_general,
     score_embeddings,
 )
-from general_labels import LABELS, NULL_PROMPTS, SPECIAL_PROMPTS, label_by_id, prompt_texts
+from general_labels import LABELS, NULL_PROMPTS, SPECIAL_PROMPTS, GeneralLabel, label_by_id, prompt_texts
 
 
-def _label(key: str):
+def _label(key: str) -> GeneralLabel:
     return next(item for item in LABELS if item.key == key)
 
 
-def test_label_list_covers_everyday_categories():
+def test_label_list_covers_everyday_categories() -> None:
     assert 200 <= len(LABELS) <= 400
     keys = [item.key for item in LABELS]
     names = [item.name_id for item in LABELS]
@@ -45,7 +52,7 @@ def test_label_list_covers_everyday_categories():
     assert set(SPECIAL_PROMPTS) <= set(keys)
 
 
-def test_person_house_and_rock_prompts_are_explicit():
+def test_person_house_and_rock_prompts_are_explicit() -> None:
     assert "a photo of a human." in prompt_texts(_label("person"))
     assert prompt_texts(_label("house"))[0] == "a photo of a house."
     rock_prompts = prompt_texts(_label("rock"))
@@ -55,15 +62,17 @@ def test_person_house_and_rock_prompts_are_explicit():
     assert _label("person").name_id == "Orang"
     assert _label("house").name_id == "Rumah"
     assert _label("rock").name_id == "Batu"
-    assert label_by_id("Rumah").key == "house"
+    house = label_by_id("Rumah")
+    assert house is not None
+    assert house.key == "house"
 
 
-def test_default_prompt_uses_an_article_for_vowels():
+def test_default_prompt_uses_an_article_for_vowels() -> None:
     assert prompt_texts(_label("apple")) == ("a photo of an apple.",)
     assert prompt_texts(_label("car")) == ("a photo of a car.",)
 
 
-def test_preprocess_is_clip_batch():
+def test_preprocess_is_clip_batch() -> None:
     batch = preprocess_general(Image.new("RGB", (80, 40), (10, 20, 30)))
     assert batch.shape == (1, 3, 224, 224)
     assert batch.dtype == np.float32
@@ -71,13 +80,13 @@ def test_preprocess_is_clip_batch():
     assert np.all(np.isfinite(batch))
 
 
-def test_preprocess_limits_extreme_aspect_ratio():
+def test_preprocess_limits_extreme_aspect_ratio() -> None:
     batch = preprocess_general(Image.new("RGB", (4000, 8), (255, 0, 0)))
     assert batch.shape == (1, 3, 224, 224)
     assert np.all(np.isfinite(batch))
 
 
-def test_saved_pack_matches_the_label_list():
+def test_saved_pack_matches_the_label_list() -> None:
     pack = load_embedding_pack()
     expected_rows = sum(len(prompt_texts(item)) for item in LABELS)
     assert pack["embeddings"].shape == (expected_rows, general.EMBED_DIM)
@@ -85,7 +94,7 @@ def test_saved_pack_matches_the_label_list():
     assert set(np.unique(pack["label_index"])).issuperset(set(range(len(LABELS))))
 
 
-def test_saved_rock_prompt_predicts_batu():
+def test_saved_rock_prompt_predicts_batu() -> None:
     pack = load_embedding_pack()
     rock_index = next(index for index, item in enumerate(LABELS) if item.key == "rock")
     row = int(np.flatnonzero(pack["label_index"] == rock_index)[0])
@@ -101,7 +110,7 @@ def test_saved_rock_prompt_predicts_batu():
     assert len(prediction.ranking) == len(LABELS)
 
 
-def test_null_prompt_is_not_sure():
+def test_null_prompt_is_not_sure() -> None:
     pack = load_embedding_pack()
     prediction = score_embeddings(
         pack["null_embeddings"][0],
@@ -112,7 +121,7 @@ def test_null_prompt_is_not_sure():
     assert prediction.low_confidence
 
 
-def test_clear_synthetic_match_is_confident():
+def test_clear_synthetic_match_is_confident() -> None:
     count = len(LABELS)
     width = count + len(NULL_PROMPTS)
     prompts = np.zeros((count, width), dtype=np.float32)
@@ -127,7 +136,7 @@ def test_clear_synthetic_match_is_confident():
     assert prediction.confidence == pytest.approx(1)
 
 
-def test_small_gap_is_not_sure():
+def test_small_gap_is_not_sure() -> None:
     count = len(LABELS)
     width = 16
     rng = np.random.default_rng(0)
@@ -146,7 +155,7 @@ def test_small_gap_is_not_sure():
     assert MIN_LABEL_GAP > 0
 
 
-def test_pack_rejects_mismatched_keys(tmp_path, monkeypatch):
+def test_pack_rejects_mismatched_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "bad.npz"
     np.savez(
         path,
@@ -160,14 +169,14 @@ def test_pack_rejects_mismatched_keys(tmp_path, monkeypatch):
         load_embedding_pack()
 
 
-def test_english_name_maps_known_labels_only():
+def test_english_name_maps_known_labels_only() -> None:
     assert general.english_name("Rumah") == "house"
     assert general.english_name("Batu") == "rock"
     assert general.english_name("Tidak ada") is None
     assert label_by_id("rumah") is None
 
 
-def test_mock_backend_is_selected_by_environment(monkeypatch):
+def test_mock_backend_is_selected_by_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
     backend = general.load_backend()
     prediction = backend.predict(Image.new("RGB", (8, 8)))
@@ -179,17 +188,26 @@ def test_mock_backend_is_selected_by_environment(monkeypatch):
         general.load_backend()
 
 
+@dataclass
+class _Node:
+    name: str
+
+
 class _Session:
-    def __init__(self, output=None, error: Exception | None = None):
+    def __init__(self, output: np.ndarray | None = None, error: Exception | None = None):
         self.output = output
         self.error = error
-        self.calls = []
+        self.calls: list[tuple[list[str], dict[str, tuple[int, ...]]]] = []
 
-    def get_inputs(self):
-        return [type("Input", (), {"name": "pixel_values"})()]
+    def get_inputs(self) -> list[_Node]:
+        return [_Node("pixel_values")]
 
-    def run(self, names, feeds):
-        self.calls.append((names, {key: value.shape for key, value in feeds.items()}))
+    def get_outputs(self) -> list[_Node]:
+        return [_Node("image_embeds")]
+
+    def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray | None]:
+        assert output_names is not None
+        self.calls.append((output_names, {key: value.shape for key, value in input_feed.items()}))
         if self.error is not None:
             raise self.error
         return [self.output]
@@ -199,7 +217,7 @@ def _pack() -> dict[str, np.ndarray]:
     return load_embedding_pack()
 
 
-def test_general_backend_feeds_one_clip_batch():
+def test_general_backend_feeds_one_clip_batch() -> None:
     pack = _pack()
     rock = int(np.flatnonzero(pack["label_index"] == LABELS.index(_label("rock")))[0])
     session = _Session(output=pack["embeddings"][rock][np.newaxis, :])
@@ -210,22 +228,20 @@ def test_general_backend_feeds_one_clip_batch():
     assert backend.cache_id == general.BACKEND_ID
 
 
-def test_general_backend_reports_runtime_errors_in_indonesian():
+def test_general_backend_reports_runtime_errors_in_indonesian() -> None:
     backend = general.GeneralBackend(_Session(error=RuntimeError("onnx")), _pack())
     with pytest.raises(GeneralModelError, match="Prediksi mode Umum gagal"):
         backend.predict(Image.new("RGB", (64, 64)))
 
 
 class _FakeResponse(io.BytesIO):
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        self.close()
-        return False
+    """Stands in for urlopen's response; BytesIO already works as a context manager."""
 
 
-def test_download_stops_when_the_response_is_larger_than_expected(tmp_path, monkeypatch):
+def test_download_stops_when_the_response_is_larger_than_expected(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(general, "_DOWNLOAD_CHUNK", 4)
     monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _FakeResponse(b"x" * 20))
     dest = tmp_path / "model.part"
@@ -234,14 +250,14 @@ def test_download_stops_when_the_response_is_larger_than_expected(tmp_path, monk
     assert not dest.exists()
 
 
-def test_download_writes_a_response_of_the_expected_size(tmp_path, monkeypatch):
+def test_download_writes_a_response_of_the_expected_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(general.urllib.request, "urlopen", lambda *a, **k: _FakeResponse(b"x" * 10))
     dest = tmp_path / "model.part"
     general._download("https://example.invalid/model", dest, max_bytes=10)
     assert dest.read_bytes() == b"x" * 10
 
 
-def _fake_weights(monkeypatch, tmp_path, payload=b"weights"):
+def _fake_weights(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, payload: bytes = b"weights") -> None:
     import hashlib
 
     monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
@@ -249,18 +265,18 @@ def _fake_weights(monkeypatch, tmp_path, payload=b"weights"):
     monkeypatch.setattr(general, "VISION_BYTES", len(payload))
 
 
-def test_ensure_vision_model_reuses_a_verified_cache(tmp_path, monkeypatch):
+def test_ensure_vision_model_reuses_a_verified_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_weights(monkeypatch, tmp_path)
     (tmp_path / general.VISION_FILENAME).write_bytes(b"weights")
 
-    def no_download(*args, **kwargs):
+    def no_download(*args: object, **kwargs: object) -> Never:
         raise AssertionError("a verified cache must not be downloaded again")
 
     monkeypatch.setattr(general, "_download", no_download)
     assert general.ensure_vision_model() == tmp_path / general.VISION_FILENAME
 
 
-def test_ensure_vision_model_moves_a_good_download_into_place(tmp_path, monkeypatch):
+def test_ensure_vision_model_moves_a_good_download_into_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_weights(monkeypatch, tmp_path)
     monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
     path = general.ensure_vision_model()
@@ -268,7 +284,10 @@ def test_ensure_vision_model_moves_a_good_download_into_place(tmp_path, monkeypa
     assert list(tmp_path.glob("*.part")) == []
 
 
-def test_ensure_vision_model_rejects_a_download_with_the_wrong_hash(tmp_path, monkeypatch):
+def test_ensure_vision_model_rejects_a_download_with_the_wrong_hash(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     _fake_weights(monkeypatch, tmp_path)
     monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"tampered"))
     with pytest.raises(general.GeneralModelError):
@@ -276,14 +295,14 @@ def test_ensure_vision_model_rejects_a_download_with_the_wrong_hash(tmp_path, mo
     assert list(tmp_path.iterdir()) == []
 
 
-def test_ensure_vision_model_replaces_a_corrupt_cache(tmp_path, monkeypatch):
+def test_ensure_vision_model_replaces_a_corrupt_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_weights(monkeypatch, tmp_path)
     (tmp_path / general.VISION_FILENAME).write_bytes(b"corrupt")
     monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
     assert general.ensure_vision_model().read_bytes() == b"weights"
 
 
-def _write_pack(path, **overrides):
+def _write_pack(path: Path, **overrides: np.ndarray) -> Path:
     real = load_embedding_pack()
     arrays = {
         "embeddings": real["embeddings"],
@@ -292,21 +311,22 @@ def _write_pack(path, **overrides):
         "keys": np.asarray([label.key for label in LABELS]),
     }
     arrays.update(overrides)
-    np.savez(path, **arrays)
+    # Object arrays on purpose: some tests check that the loader refuses them.
+    np.savez(path, allow_pickle=True, **arrays)
     return path
 
 
-def test_load_embedding_pack_reports_a_missing_file(tmp_path):
+def test_load_embedding_pack_reports_a_missing_file(tmp_path: Path) -> None:
     with pytest.raises(GeneralModelError):
         load_embedding_pack(tmp_path / "tidak-ada.npz")
 
 
-def test_load_embedding_pack_accepts_a_copy_of_the_committed_pack(tmp_path):
+def test_load_embedding_pack_accepts_a_copy_of_the_committed_pack(tmp_path: Path) -> None:
     pack = load_embedding_pack(_write_pack(tmp_path / "pack.npz"))
     assert pack["embeddings"].shape[1] == general.EMBED_DIM
 
 
-def test_load_embedding_pack_requires_every_label_to_have_a_prompt(tmp_path):
+def test_load_embedding_pack_requires_every_label_to_have_a_prompt(tmp_path: Path) -> None:
     real = load_embedding_pack()
     keep = real["label_index"] != 0
     path = _write_pack(
@@ -318,7 +338,7 @@ def test_load_embedding_pack_requires_every_label_to_have_a_prompt(tmp_path):
         load_embedding_pack(path)
 
 
-def test_load_embedding_pack_checks_the_null_prompt_shape(tmp_path):
+def test_load_embedding_pack_checks_the_null_prompt_shape(tmp_path: Path) -> None:
     path = _write_pack(
         tmp_path / "pack.npz",
         null_embeddings=np.zeros((1, general.EMBED_DIM), dtype=np.float32),
@@ -327,7 +347,7 @@ def test_load_embedding_pack_checks_the_null_prompt_shape(tmp_path):
         load_embedding_pack(path)
 
 
-def test_load_embedding_pack_never_unpickles_objects(tmp_path):
+def test_load_embedding_pack_never_unpickles_objects(tmp_path: Path) -> None:
     # np.load runs with allow_pickle=False, so an object array (which would be
     # unpickled, and could run code) is refused instead of loaded.
     path = _write_pack(tmp_path / "pack.npz", keys=np.asarray([object()], dtype=object))
@@ -339,19 +359,19 @@ def test_load_embedding_pack_never_unpickles_objects(tmp_path):
     ("size", "expected"),
     [((900, 100), (300, 100)), ((100, 900), (100, 300)), ((300, 100), (300, 100)), ((50, 50), (50, 50))],
 )
-def test_limit_aspect_crops_only_beyond_the_ratio(size, expected):
+def test_limit_aspect_crops_only_beyond_the_ratio(size: tuple[int, int], expected: tuple[int, int]) -> None:
     image = Image.new("RGB", size)
     assert general._limit_aspect(image, 3).size == expected
 
 
-def test_limit_aspect_keeps_the_center_of_a_panorama():
+def test_limit_aspect_keeps_the_center_of_a_panorama() -> None:
     image = Image.new("RGB", (900, 100), "black")
     image.paste(Image.new("RGB", (300, 100), "white"), (300, 0))
     cropped = general._limit_aspect(image, 3)
     assert cropped.getextrema() == ((255, 255), (255, 255), (255, 255))
 
 
-def test_cache_dir_follows_the_environment(tmp_path, monkeypatch):
+def test_cache_dir_follows_the_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GENERAL_MODEL_CACHE", str(tmp_path))
     assert general.cache_dir() == tmp_path
     assert general.vision_model_path() == tmp_path / general.VISION_FILENAME
@@ -359,9 +379,9 @@ def test_cache_dir_follows_the_environment(tmp_path, monkeypatch):
     assert general.cache_dir().name == "VisionClassify"
 
 
-def test_download_failure_removes_the_partial_file(tmp_path, monkeypatch):
+def test_download_failure_removes_the_partial_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     class _BrokenResponse(_FakeResponse):
-        def read(self, size=-1):
+        def read(self, size: int | None = -1) -> bytes:
             data = super().read(size)
             if not data:
                 raise TimeoutError("koneksi terputus")
@@ -374,7 +394,7 @@ def test_download_failure_removes_the_partial_file(tmp_path, monkeypatch):
     assert not dest.exists()
 
 
-def _identity_scoring_inputs():
+def _identity_scoring_inputs() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     count = len(LABELS)
     width = count + len(NULL_PROMPTS)
     prompts = np.eye(count, width, dtype=np.float32)
@@ -384,7 +404,7 @@ def _identity_scoring_inputs():
     return prompts, np.arange(count), nulls
 
 
-def test_score_embeddings_rejects_mismatched_shapes():
+def test_score_embeddings_rejects_mismatched_shapes() -> None:
     prompts, index, nulls = _identity_scoring_inputs()
     with pytest.raises(GeneralModelError):
         score_embeddings(prompts[0][:-1], prompts, index, nulls)
@@ -396,7 +416,7 @@ def test_score_embeddings_rejects_mismatched_shapes():
         score_embeddings(prompts[0], prompts, index, nulls[:0])
 
 
-def test_score_embeddings_rejects_non_finite_embeddings():
+def test_score_embeddings_rejects_non_finite_embeddings() -> None:
     prompts, index, nulls = _identity_scoring_inputs()
     image = prompts[0].copy()
     image[1] = np.nan
@@ -404,7 +424,7 @@ def test_score_embeddings_rejects_non_finite_embeddings():
         score_embeddings(image, prompts, index, nulls)
 
 
-def test_score_embeddings_requires_a_prompt_for_every_label():
+def test_score_embeddings_requires_a_prompt_for_every_label() -> None:
     prompts, index, nulls = _identity_scoring_inputs()
     # Point the last prompt at label 0 too, so the last label gets no score.
     index = index.copy()
@@ -413,7 +433,7 @@ def test_score_embeddings_requires_a_prompt_for_every_label():
         score_embeddings(prompts[0], prompts, index, nulls)
 
 
-def test_preprocess_center_crops_a_portrait_photo():
+def test_preprocess_center_crops_a_portrait_photo() -> None:
     # Top third red, middle third green, bottom third blue: the 224 px crop of a
     # 1:3 portrait comes from the middle, so it must be green.
     image = Image.new("RGB", (100, 300), (255, 0, 0))
@@ -433,12 +453,12 @@ def test_preprocess_center_crops_a_portrait_photo():
     ],
     ids=["wrong-dimension", "index-length"],
 )
-def test_load_embedding_pack_checks_embedding_shapes(tmp_path, overrides):
+def test_load_embedding_pack_checks_embedding_shapes(tmp_path: Path, overrides: dict[str, np.ndarray]) -> None:
     with pytest.raises(GeneralModelError):
         load_embedding_pack(_write_pack(tmp_path / "pack.npz", **overrides))
 
 
-def test_load_embedding_pack_rejects_label_indices_outside_the_list(tmp_path):
+def test_load_embedding_pack_rejects_label_indices_outside_the_list(tmp_path: Path) -> None:
     real = load_embedding_pack()
     index = real["label_index"].copy()
     index[0] = len(LABELS)
@@ -446,36 +466,43 @@ def test_load_embedding_pack_rejects_label_indices_outside_the_list(tmp_path):
         load_embedding_pack(_write_pack(tmp_path / "pack.npz", label_index=index))
 
 
-def _fake_onnxruntime(session_factory):
-    import types
-
+def _fake_onnxruntime(session_factory: Callable[..., object]) -> types.ModuleType:
     class _Options:
         pass
 
     module = types.ModuleType("onnxruntime")
-    module.SessionOptions = _Options
-    module.GraphOptimizationLevel = types.SimpleNamespace(ORT_ENABLE_ALL="all")
-    module.InferenceSession = session_factory
+    module.__dict__.update(
+        SessionOptions=_Options,
+        GraphOptimizationLevel=types.SimpleNamespace(ORT_ENABLE_ALL="all"),
+        InferenceSession=session_factory,
+    )
     return module
 
 
-def _real_backend_setup(monkeypatch, tmp_path, session_factory):
+def _real_backend_setup(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    session_factory: Callable[..., object],
+) -> None:
     monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
     monkeypatch.setitem(sys.modules, "onnxruntime", _fake_onnxruntime(session_factory))
     monkeypatch.setattr(general, "ensure_vision_model", lambda: tmp_path / "model.onnx")
 
 
-def test_load_backend_builds_a_cpu_session_on_the_verified_weights(tmp_path, monkeypatch):
-    calls = {}
+def test_load_backend_builds_a_cpu_session_on_the_verified_weights(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: dict[str, Any] = {}
 
     class _Input:
         name = "pixel_values"
 
     class _Session:
-        def __init__(self, path, sess_options, providers):
+        def __init__(self, path: str, sess_options: object, providers: list[str]) -> None:
             calls.update(path=path, providers=providers, options=sess_options)
 
-        def get_inputs(self):
+        def get_inputs(self) -> list[_Input]:
             return [_Input()]
 
     _real_backend_setup(monkeypatch, tmp_path, _Session)
@@ -486,8 +513,8 @@ def test_load_backend_builds_a_cpu_session_on_the_verified_weights(tmp_path, mon
     assert calls["options"].inter_op_num_threads == 1
 
 
-def test_load_backend_reports_a_session_that_cannot_be_created(tmp_path, monkeypatch):
-    def broken(*args, **kwargs):
+def test_load_backend_reports_a_session_that_cannot_be_created(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: object, **kwargs: object) -> Never:
         raise RuntimeError("bukan model ONNX")
 
     _real_backend_setup(monkeypatch, tmp_path, broken)
@@ -495,7 +522,7 @@ def test_load_backend_reports_a_session_that_cannot_be_created(tmp_path, monkeyp
         general.load_backend()
 
 
-def test_load_backend_reports_a_missing_onnxruntime(monkeypatch):
+def test_load_backend_reports_a_missing_onnxruntime(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
     # None in sys.modules makes `import onnxruntime` raise ImportError.
     monkeypatch.setitem(sys.modules, "onnxruntime", None)
@@ -503,7 +530,7 @@ def test_load_backend_reports_a_missing_onnxruntime(monkeypatch):
         general.load_backend()
 
 
-def test_mock_backend_rejects_an_unknown_kind(monkeypatch):
+def test_mock_backend_rejects_an_unknown_kind(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "kadang")
     with pytest.raises(GeneralModelError):
         general.load_backend()
