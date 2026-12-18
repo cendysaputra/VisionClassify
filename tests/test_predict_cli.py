@@ -183,3 +183,14 @@ def test_top_refuses_text_that_is_not_a_number(
     assert exit_info.value.code == 2
     assert "--top" in capsys.readouterr().err
     assert backend.sizes == []
+
+
+
+def test_files_and_folders_keep_the_order_given(tmp_path: Path, backend: _Backend) -> None:
+    folder = tmp_path / "foto"
+    folder.mkdir()
+    _png(folder / "b.png")
+    _png(folder / "a.png")
+    last = _png(tmp_path / "z.png")
+    first = _png(tmp_path / "y.png")
+    assert predict.expand_paths([first, folder, last]) == [first, folder / "a.png", folder / "b.png", last]
