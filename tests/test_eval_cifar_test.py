@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import eval_cifar_test as evaluator  # noqa: E402
 
-from classify import CLASS_NAMES, TTA_POLICY, preprocess  # noqa: E402
+from classify import CLASS_NAMES, TTA_POLICIES, TTA_POLICY, preprocess  # noqa: E402
 
 
 def test_confusion_counts_each_label_prediction_pair() -> None:
@@ -290,3 +290,17 @@ def test_main_ignores_a_train_run_for_another_model(
     assert metrics["test_set_used_for_selection"] is None
     assert metrics["provenance"] == "results/provenance/"
     assert "train_cifar10_dinov2" not in metrics["source_model"]
+
+
+def test_main_scores_each_policy_once_and_reports_the_app_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = next(policy for policy in TTA_POLICIES if policy != TTA_POLICY)
+    results = _run_main(
+        tmp_path, monkeypatch, "--write-results", "--policies", other, TTA_POLICY, other
+    )
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert list(metrics["test_correct"]) == [other, TTA_POLICY]
+    # The headline stays the policy the app uses, whatever order the flags came in.
+    assert metrics["app_inference"] == TTA_POLICY
+    assert metrics["app_views"] == len(TTA_POLICIES[TTA_POLICY])
