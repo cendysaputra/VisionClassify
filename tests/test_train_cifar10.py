@@ -238,3 +238,41 @@ def test_hash_file_matches_hashlib_over_several_chunks(tmp_path: Path) -> None:
     path.write_bytes(payload)
     assert train_cifar10._hash_file(path, "md5") == hashlib.md5(payload).hexdigest()
     assert train_cifar10._hash_file(path, "sha256") == hashlib.sha256(payload).hexdigest()
+
+
+def test_provenance_record_keeps_hyperparameters_and_checksum(tmp_path: Path) -> None:
+    import json
+    from datetime import datetime, timedelta
+
+    from classify import MODEL_INPUT_SIZE
+
+    record = train_cifar10.build_provenance_record(
+        output_path=tmp_path / "out" / "model.onnx",
+        model_sha256="f" * 64,
+        model_bytes=2048,
+        train_size=45000,
+        val_size=5000,
+        best_val_accuracy=0.98765432,
+        best_epoch=3,
+        epochs=5,
+        batch_size=64,
+        learning_rate=5e-5,
+        weight_decay=0.01,
+        seed=7,
+        device="cpu",
+    )
+    assert record["model_file"] == "model.onnx"
+    assert record["model_sha256"] == "f" * 64
+    assert record["best_val_accuracy"] == 0.987654
+    assert record["hyperparameters"] == {
+        "epochs": 5,
+        "batch_size": 64,
+        "learning_rate": 5e-5,
+        "weight_decay": 0.01,
+        "seed": 7,
+        "input_size": MODEL_INPUT_SIZE,
+        "quantization": "dynamic_int8_quint8",
+    }
+    created = datetime.fromisoformat(str(record["created_at_utc"]))
+    assert created.utcoffset() == timedelta(0)
+    assert json.loads(json.dumps(record)) == record
