@@ -366,3 +366,15 @@ def test_tta_views_refuse_an_unknown_policy() -> None:
     batch = np.zeros((1, 3, 4, 4), dtype=np.float32)
     with pytest.raises(ValueError, match="'putar'"):
         tta_views(batch, "putar")
+
+
+
+def test_softmax_is_stable_and_works_per_row() -> None:
+    logits = np.array([[1000.0, 999.0, 0.0], [0.0, 0.0, 0.0]])
+    probs = softmax(logits)
+    assert np.isfinite(probs).all()
+    assert np.allclose(probs.sum(axis=1), 1.0)
+    assert probs[0, 0] > probs[0, 1] > probs[0, 2]
+    assert np.allclose(probs[1], 1.0 / 3.0)
+    with pytest.raises(ValueError):
+        softmax(np.array([[np.inf, 0.0]]))
