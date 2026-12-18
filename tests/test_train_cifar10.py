@@ -1,3 +1,4 @@
+import pickle
 import sys
 from pathlib import Path
 from typing import Never
@@ -98,3 +99,29 @@ def test_training_preprocessing_matches_the_app() -> None:
     np.testing.assert_array_equal(train_cifar10._preprocess_array(raw), preprocess(Image.fromarray(raw))[0])
     flipped = train_cifar10._preprocess_array(raw, flip=True)
     np.testing.assert_array_equal(flipped, preprocess(Image.fromarray(raw[:, ::-1].copy()))[0])
+
+
+def _batch_entry(count: int, first_label: int = 0) -> dict[bytes, object]:
+    """A CIFAR-10 pickle entry: rows of 3072 bytes in channel-first order."""
+    data = np.arange(count * 3072, dtype=np.int64).reshape(count, 3072) % 256
+    labels = [(first_label + index) % 10 for index in range(count)]
+    return {b"data": data.astype(np.uint8), b"labels": labels}
+
+
+def _write_batches(folder: Path, per_batch: int = 2) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for offset, name in enumerate(train_cifar10.TRAIN_BATCH_FILES):
+        with (folder / name).open("wb") as handle:
+            pickle.dump(_batch_entry(per_batch, first_label=offset), handle)
+
+
+def test_extracted_train_batches_are_reused_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_batches(tmp_path / "cifar-10-batches-py")
+
+    def no_download(*args: object, **kwargs: object) -> Never:
+        raise AssertionError("must not download")
+
+    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", no_download)
+    # No archive and no test_batch: the five training batches are all it needs.
+    assert train_cifar10.ensure_cifar10_train_batches(tmp_path) == tmp_path / "cifar-10-batches-py"
+    assert not (tmp_path / "cifar-10-python.tar.gz").exists()
