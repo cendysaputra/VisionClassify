@@ -87,3 +87,13 @@ def test_ranking_html_escapes_the_heading_and_handles_no_entries() -> None:
 def test_probability_bar_clamps_infinite_probabilities() -> None:
     assert 'style="width: 100.00%;"' in probability_bar_html("Kucing", float("inf"))
     assert 'style="width: 0.00%;"' in probability_bar_html("Kucing", float("-inf"))
+
+
+
+def test_percentages_use_two_decimals_at_both_ends() -> None:
+    from ui import general_unsure_html, result_card_html
+
+    assert "Probabilitas: 100.00%" in result_card_html("Kapal", 1.0)
+    assert "Probabilitas: 0.00%" in result_card_html("Kapal", 0.0)
+    assert "(0.00%)" in general_unsure_html("Kursi", 0.0)
+    assert "(12.35%)" in general_unsure_html("Kursi", 0.123456)
