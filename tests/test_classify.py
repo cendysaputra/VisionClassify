@@ -359,3 +359,10 @@ def test_top_indices_handles_empty_input_and_non_positive_k() -> None:
     assert top_indices(np.array([]), 3) == []
     assert top_indices(np.array([0.2, 0.8]), 0) == []
     assert top_indices(np.array([0.2, 0.8]), 5) == [1, 0]
+
+
+
+def test_tta_views_refuse_an_unknown_policy() -> None:
+    batch = np.zeros((1, 3, 4, 4), dtype=np.float32)
+    with pytest.raises(ValueError, match="'putar'"):
+        tta_views(batch, "putar")
