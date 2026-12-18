@@ -201,3 +201,10 @@ def test_load_train_refuses_a_short_training_set(tmp_path: Path) -> None:
     _write_batches(tmp_path / "cifar-10-batches-py", per_batch=2)
     with pytest.raises(RuntimeError, match="Unexpected train shape"):
         train_cifar10.load_cifar10_train(tmp_path)
+
+
+def test_stratified_split_rejects_empty_or_2d_labels() -> None:
+    with pytest.raises(ValueError, match="non-empty 1D"):
+        train_cifar10.stratified_split_indices(np.array([], dtype=np.int64), val_size=10)
+    with pytest.raises(ValueError, match="non-empty 1D"):
+        train_cifar10.stratified_split_indices(np.zeros((10, 2), dtype=np.int64), val_size=10)
