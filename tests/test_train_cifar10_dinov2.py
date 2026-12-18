@@ -143,3 +143,32 @@ def test_load_all_shards_refuses_missing_or_repeated_images(tmp_path: Path) -> N
 def test_load_all_shards_needs_at_least_one_shard(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="No .npz shard files"):
         trainer._load_all_shards(tmp_path)
+
+
+def _dispatch(monkeypatch: pytest.MonkeyPatch, *argv: str) -> tuple[str, object]:
+    seen: list[tuple[str, object]] = []
+    monkeypatch.setattr(trainer, "cmd_extract", lambda args: seen.append(("extract", args)))
+    monkeypatch.setattr(trainer, "cmd_train", lambda args: seen.append(("train", args)))
+    monkeypatch.setattr(sys, "argv", ["train_cifar10_dinov2.py", *argv])
+    trainer.main()
+    (call,) = seen
+    return call
+
+
+def test_main_extract_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    command, args = _dispatch(
+        monkeypatch, "extract", "--shard-index", "3", "--num-shards", "20", "--output", "s.npz"
+    )
+    assert command == "extract"
+    assert vars(args) == {
+        "command": "extract",
+        "data_dir": str(ROOT / "data"),
+        "shard_index": 3,
+        "num_shards": 20,
+        "output": "s.npz",
+        "batch_size": 16,
+        "threads": 0,
+        "include_flip": False,
+        "quant_bits": 8,
+        "quant_block_size": 128,
+    }
