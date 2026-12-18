@@ -304,3 +304,13 @@ def test_main_scores_each_policy_once_and_reports_the_app_policy(
     # The headline stays the policy the app uses, whatever order the flags came in.
     assert metrics["app_inference"] == TTA_POLICY
     assert metrics["app_views"] == len(TTA_POLICIES[TTA_POLICY])
+
+
+def test_committed_metrics_have_the_fields_the_eval_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    written = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    committed = json.loads((ROOT / "results" / "metrics.json").read_text(encoding="utf-8"))
+    # A field added to the script without a verify run would leave README and results apart.
+    assert set(committed) == set(written)
