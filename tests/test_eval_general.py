@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pickle
 import sys
 from pathlib import Path
@@ -181,3 +182,17 @@ def test_main_prints_the_three_scores_without_writing(
     # One image per ONNX call, as the app runs it.
     assert session.batch_sizes == [1, 1, 1]
     assert not results.exists()
+
+
+def test_main_write_results_records_the_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    results, _ = _run_main(tmp_path, monkeypatch, ["house", "rock", "cat"], "--write-results")
+    metrics = json.loads((results / "general_metrics.json").read_text(encoding="utf-8"))
+    assert metrics["images_evaluated"] == 3
+    assert metrics["classes"] == 3
+    assert metrics["total_labels"] == len(LABELS)
+    assert metrics["subset_51_top1_accuracy"] == 0.6667
+    assert metrics["all_256_top1_accuracy"] == 0.6667
+    assert metrics["per_category_256_top1"] == {"Buildings": 1.0, "Food": 0.0, "Nature": 1.0}
+    # The weights it describes are the ones the app downloads and checks.
+    assert metrics["model_sha256"] == general.VISION_SHA256
+    assert metrics["model_bytes"] == general.VISION_BYTES
