@@ -443,3 +443,14 @@ def test_center_square_is_centred_and_detached() -> None:
     assert square.getpixel((0, 0)) == (255, 0, 0)
     square.putpixel((0, 0), (0, 255, 0))
     assert image.getpixel((1, 0)) == (255, 0, 0)
+
+
+
+def test_summarize_prediction_ranks_every_class() -> None:
+    output = np.linspace(0.01, 0.1, len(CLASS_NAMES))
+    output = output / output.sum()
+    summary = summarize_prediction(output)
+    probabilities = [item.probability for item in summary.ranking]
+    assert [item.label for item in summary.ranking] == list(reversed(CLASS_NAMES))
+    assert probabilities == sorted(probabilities, reverse=True)
+    assert sum(probabilities) == pytest.approx(1.0)
