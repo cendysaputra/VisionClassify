@@ -100,3 +100,27 @@ def test_sha256_reads_files_larger_than_one_chunk(tmp_path: Path) -> None:
     payload = bytes(range(256)) * 9000  # a little over 2 MiB, so three reads
     path.write_bytes(payload)
     assert trainer._sha256(path) == hashlib.sha256(payload).hexdigest()
+
+
+def _write_shards(folder: Path, bounds: list[tuple[int, int]], *, flip: bool = True) -> None:
+    """One .npz per [start, end) range; feature value = image index, label = index % 10."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for number, (start, end) in enumerate(bounds):
+        indices = np.arange(start, end, dtype=np.int64)
+        features = indices[:, None].astype(np.float32)
+        path = folder / f"shard_{number:02d}.npz"
+        if flip:
+            np.savez(path, indices=indices, features=features, labels=indices % 10, flip_features=-features)
+        else:
+            np.savez(path, indices=indices, features=features, labels=indices % 10)
+
+
+def test_load_all_shards_puts_rows_back_in_image_order(tmp_path: Path) -> None:
+    # Written out of order and in nested folders, as downloaded artifacts arrive.
+    _write_shards(tmp_path / "b", [(25000, 50000)])
+    _write_shards(tmp_path / "a", [(0, 25000)])
+    features, flip_features, labels = trainer._load_all_shards(tmp_path)
+    assert features[:, 0].tolist() == list(range(50000))
+    assert flip_features is not None
+    assert flip_features[:3, 0].tolist() == [0.0, -1.0, -2.0]
+    assert labels[:12].tolist() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]
