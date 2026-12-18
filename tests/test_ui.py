@@ -97,3 +97,17 @@ def test_percentages_use_two_decimals_at_both_ends() -> None:
     assert "Probabilitas: 0.00%" in result_card_html("Kapal", 0.0)
     assert "(0.00%)" in general_unsure_html("Kursi", 0.0)
     assert "(12.35%)" in general_unsure_html("Kursi", 0.123456)
+
+
+
+def test_every_snippet_stays_on_one_line() -> None:
+    from classify import RankedClass
+    from ui import cifar_unsure_html, general_unsure_html, ranking_html, result_card_html
+
+    snippets = [
+        cifar_unsure_html(),
+        general_unsure_html("Kursi", 0.2),
+        ranking_html("Peringkat", [RankedClass("Kucing", 0.7)]),
+        result_card_html("Rumah", 0.5, english="house", unsure_html=cifar_unsure_html()),
+    ]
+    assert all("\n" not in snippet for snippet in snippets)
