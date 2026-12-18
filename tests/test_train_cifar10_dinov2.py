@@ -172,3 +172,17 @@ def test_main_extract_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         "quant_bits": 8,
         "quant_block_size": 128,
     }
+
+
+def test_main_train_writes_the_model_and_record_the_app_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    from classify import MODEL_FILENAME
+
+    command, args = _dispatch(monkeypatch, "train", "--shards-dir", "shards")
+    assert command == "train"
+    values = vars(args)
+    # The model the app loads and the record eval_cifar_test.py looks for.
+    assert values["output"] == str(ROOT / MODEL_FILENAME)
+    assert values["provenance_out"] == str(ROOT / "results" / "provenance" / "train_run.json")
+    # The validation split comes from the training set (AGENTS.md rule 8).
+    assert values["val_size"] == 5000
+    assert values["seed"] == 42
