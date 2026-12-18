@@ -81,3 +81,9 @@ def test_ranking_html_escapes_the_heading_and_handles_no_entries() -> None:
     assert ">Top &lt;5&gt;</div>" in html
     assert 'role="progressbar"' not in html
     assert html.count("<div") == html.count("</div>")
+
+
+
+def test_probability_bar_clamps_infinite_probabilities() -> None:
+    assert 'style="width: 100.00%;"' in probability_bar_html("Kucing", float("inf"))
+    assert 'style="width: 0.00%;"' in probability_bar_html("Kucing", float("-inf"))
