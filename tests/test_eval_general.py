@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import eval_general as evaluator  # noqa: E402
 
+import general  # noqa: E402
 from general_labels import LABELS  # noqa: E402
 
 KEYS = [label.key for label in LABELS]
@@ -112,3 +113,71 @@ def test_ensure_cifar100_reuses_an_extracted_copy(tmp_path: Path, monkeypatch: p
 
 def _no_download(*args: object, **kwargs: object) -> Never:
     raise AssertionError("must not download")
+
+
+class _Input:
+    name = "pixel_values"
+
+
+class _QueueSession:
+    """Returns the next queued image embedding for each image in the batch."""
+
+    def __init__(self, embeds: np.ndarray) -> None:
+        self._embeds = list(embeds)
+        self.batch_sizes: list[int] = []
+
+    def get_inputs(self) -> list[_Input]:
+        return [_Input()]
+
+    def get_outputs(self) -> list[_Input]:
+        return []
+
+    def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        batch = input_feed["pixel_values"]
+        self.batch_sizes.append(len(batch))
+        return [np.stack([self._embeds.pop(0) for _ in range(len(batch))])]
+
+
+def _pack(rows: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """One prompt per label; row i points along axis i of the 768-d space."""
+    count = len(LABELS)
+    if rows is None:
+        rows = np.eye(count, general.EMBED_DIM, dtype=np.float32)
+    return {
+        "embeddings": rows,
+        "label_index": np.arange(count, dtype=np.int32),
+        "null_embeddings": np.zeros((len(general.NULL_PROMPTS), general.EMBED_DIM), np.float32),
+    }
+
+
+def _run_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    picks: list[str],
+    *extra: str,
+) -> tuple[Path, _QueueSession]:
+    """Three images (house, rock, apple); the model's embedding for each points at `picks`."""
+    targets = np.array([_index("house"), _index("rock"), _index("apple")], dtype=np.int64)
+    images = np.zeros((len(targets), 32, 32, 3), dtype=np.uint8)
+    embeds = np.zeros((len(picks), general.EMBED_DIM), dtype=np.float32)
+    embeds[np.arange(len(picks)), [_index(key) for key in picks]] = 1.0
+    session = _QueueSession(embeds)
+    subset = sorted(targets.tolist())
+    monkeypatch.setattr(evaluator, "ROOT", tmp_path)
+    monkeypatch.setattr(evaluator, "load_overlapping_test", lambda root, per_class: (images, targets, subset))
+    monkeypatch.setattr(evaluator.general, "load_backend", lambda: general.GeneralBackend(session, _pack()))
+    monkeypatch.setattr(sys, "argv", ["eval_general.py", *extra])
+    evaluator.main()
+    return tmp_path / "results", session
+
+
+def test_main_prints_the_three_scores_without_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results, session = _run_main(tmp_path, monkeypatch, ["house", "rock", "cat"])
+    out = capsys.readouterr().out
+    assert "51-way Top-1 : 2/3 = 0.6667" in out
+    assert "256-way Top-1: 2/3 = 0.6667" in out
+    # One image per ONNX call, as the app runs it.
+    assert session.batch_sizes == [1, 1, 1]
+    assert not results.exists()
