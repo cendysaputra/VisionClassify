@@ -54,3 +54,10 @@ def test_result_card_shows_optional_parts_only_when_given() -> None:
     full = result_card_html("Rumah", 0.53, english="house", unsure_html='<p class="hasil-ragu">x</p>')
     assert '<div class="hasil-en">house</div>' in full
     assert full.endswith('<p class="hasil-ragu">x</p></div>')
+
+
+def test_probability_bar_draws_nothing_for_a_nan_probability() -> None:
+    html = probability_bar_html("Kucing", float("nan"))
+    assert 'style="width: 0.00%;"' in html
+    assert "<span>0.00%</span>" in html
+    assert 'aria-valuenow="0.0"' in html

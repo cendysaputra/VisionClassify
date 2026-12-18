@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from html import escape
 
@@ -10,7 +11,9 @@ from classify import RankedClass
 
 def probability_bar_html(label: str, probability: float) -> str:
     """Render one labelled probability bar, clamped to 0..100%."""
-    persen = max(0.0, min(100.0, probability * 100))
+    # min() keeps its first argument when compared with NaN, so without this a
+    # NaN probability would draw a full bar labelled 100.00%.
+    persen = 0.0 if math.isnan(probability) else max(0.0, min(100.0, probability * 100))
     safe = escape(label)
     return (
         '<div class="bar-label">'
