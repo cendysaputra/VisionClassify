@@ -142,3 +142,132 @@ def test_cache_file_keeps_nothing_when_the_checksum_is_wrong(
     with pytest.raises(SystemExit, match="SHA-256 mismatch"):
         builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", "0" * 64)
     assert list(tmp_path.iterdir()) == []
+
+
+class _FileTokenizer(_Tokenizer):
+    """Stands in for tokenizers.Tokenizer.from_file(...) and records its settings."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.settings: dict[str, int] = {}
+
+    def enable_truncation(self, max_length: int) -> None:
+        self.settings["max_length"] = max_length
+
+    def enable_padding(self, length: int, pad_id: int) -> None:
+        self.settings["length"] = length
+        self.settings["pad_id"] = pad_id
+
+
+class _ClipTextSession:
+    """A different fixed vector per prompt length, `dim` wide."""
+
+    def __init__(self, dim: int = builder.EMBED_DIM) -> None:
+        self.dim = dim
+
+    def run(self, names: list[str], feeds: dict[str, np.ndarray]) -> list[np.ndarray]:
+        firsts = feeds["input_ids"][:, 0]
+        rows = [np.random.default_rng(int(first)).normal(size=self.dim) for first in firsts]
+        return [np.stack(rows).astype(np.float32)]
+
+
+def _run_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *extra: str,
+    dim: int = builder.EMBED_DIM,
+) -> tuple[Path, _FileTokenizer]:
+    """Run main() with a fake tokenizer and text model; returns the pack path."""
+    import types
+
+    import onnxruntime
+
+    tokenizer = _FileTokenizer()
+    fake_tokenizers = types.ModuleType("tokenizers")
+    fake_tokenizers.__dict__["Tokenizer"] = types.SimpleNamespace(from_file=lambda path: tokenizer)
+    monkeypatch.setitem(sys.modules, "tokenizers", fake_tokenizers)
+    monkeypatch.setattr(onnxruntime, "InferenceSession", lambda *args, **kwargs: _ClipTextSession(dim))
+    cached = tmp_path / "unduhan"
+    cached.mkdir()
+
+    def fake_cache_file(env: str, url: str, filename: str, sha256: str) -> Path:
+        path = cached / filename
+        path.write_bytes(filename.encode())
+        return path
+
+    monkeypatch.setattr(builder, "_cache_file", fake_cache_file)
+    output = tmp_path / "data" / "pack.npz"
+    monkeypatch.setattr(sys, "argv", ["build_general_embeddings.py", "--output", str(output), *extra])
+    builder.main()
+    return output, tokenizer
+
+
+def test_main_writes_a_pack_the_app_accepts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import general
+
+    output, _ = _run_main(tmp_path, monkeypatch)
+    # The builder and general.load_embedding_pack must agree on the file format.
+    pack = general.load_embedding_pack(output)
+    assert pack["embeddings"].shape[1] == general.EMBED_DIM
+    assert pack["null_embeddings"].shape == (len(general.NULL_PROMPTS), general.EMBED_DIM)
+    np.testing.assert_allclose(np.linalg.norm(pack["embeddings"], axis=1), 1.0, rtol=1e-5)
+
+
+@pytest.mark.parametrize("templates", ["single", "ensemble"])
+def test_main_maps_every_row_to_its_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, templates: str
+) -> None:
+    output, _ = _run_main(tmp_path, monkeypatch, "--templates", templates)
+    with np.load(output) as data:
+        label_index = data["label_index"].tolist()
+        keys = data["keys"].tolist()
+    expected = [
+        index for index, label in enumerate(LABELS) for _ in builder.row_sentences(label, templates)
+    ]
+    assert label_index == expected
+    assert keys == [label.key for label in LABELS]
+
+
+def test_main_pads_and_truncates_to_the_clip_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, tokenizer = _run_main(tmp_path, monkeypatch)
+    # Same 77-token, end-of-text padded input the text model was exported for.
+    assert tokenizer.settings == {
+        "max_length": builder.CONTEXT_LENGTH,
+        "length": builder.CONTEXT_LENGTH,
+        "pad_id": builder.PAD_ID,
+    }
+
+
+def test_main_prints_the_checksums_of_what_it_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output, _ = _run_main(tmp_path, monkeypatch, "--templates", "ensemble")
+    out = capsys.readouterr().out
+    text_model = hashlib.sha256(b"clip-vit-l14-text-int8.onnx").hexdigest()
+    tokenizer = hashlib.sha256(b"clip-vit-l14-tokenizer.json").hexdigest()
+    # The verify workflow log is the record of which text model built the pack.
+    assert f"text model sha256: {text_model}" in out
+    assert f"tokenizer sha256: {tokenizer}" in out
+    assert f"wrote {output}" in out
+    assert "templates=ensemble" in out
+
+
+def test_main_refuses_a_text_model_of_the_wrong_width(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A ViT-B text model gives 512-d vectors that cannot be compared with ViT-L images.
+    with pytest.raises(SystemExit, match="Unexpected embedding size 512"):
+        _run_main(tmp_path, monkeypatch, dim=512)
+    assert not (tmp_path / "data" / "pack.npz").exists()
+
+
+def test_committed_pack_rows_follow_the_current_prompts() -> None:
+    with np.load(ROOT / "data" / "general_label_embeddings.npz") as data:
+        label_index = data["label_index"].tolist()
+    expected = [
+        index for index, label in enumerate(LABELS) for _ in builder.row_sentences(label, "single")
+    ]
+    # A prompt added to general_labels.py without a verify run leaves the pack behind.
+    assert label_index == expected
