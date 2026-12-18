@@ -486,3 +486,26 @@ def test_horizontal_flip_returns_a_contiguous_copy() -> None:
     assert not np.shares_memory(flipped, batch)
     flipped[...] = 0
     np.testing.assert_array_equal(batch, before)
+
+
+
+def test_cifar_backend_uses_the_model_tensor_names() -> None:
+    from classify import CifarBackend
+
+    class _RenamedSession:
+        def __init__(self) -> None:
+            self.calls: list[tuple[list[str] | None, list[str]]] = []
+
+        def get_inputs(self) -> list[_Node]:
+            return [_Node("input")]
+
+        def get_outputs(self) -> list[_Node]:
+            return [_Node("output")]
+
+        def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+            self.calls.append((output_names, list(input_feed)))
+            return [np.zeros((input_feed["input"].shape[0], len(CLASS_NAMES)), dtype=np.float32)]
+
+    session = _RenamedSession()
+    CifarBackend(session).predict(Image.new("RGB", (32, 32)))
+    assert session.calls == [(["output"], ["input"])]
