@@ -1,5 +1,7 @@
+import hashlib
 import pickle
 import sys
+import tarfile
 from pathlib import Path
 from typing import Never
 
@@ -125,3 +127,35 @@ def test_extracted_train_batches_are_reused_offline(tmp_path: Path, monkeypatch:
     # No archive and no test_batch: the five training batches are all it needs.
     assert train_cifar10.ensure_cifar10_train_batches(tmp_path) == tmp_path / "cifar-10-batches-py"
     assert not (tmp_path / "cifar-10-python.tar.gz").exists()
+
+
+def _make_archive(tmp_path: Path) -> bytes:
+    """A small cifar-10-python.tar.gz with the five training batches."""
+    source = tmp_path / "source"
+    _write_batches(source / "cifar-10-batches-py")
+    archive = tmp_path / "built.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(source / "cifar-10-batches-py", arcname="cifar-10-batches-py")
+    return archive.read_bytes()
+
+
+def test_a_missing_train_archive_is_downloaded_checked_and_extracted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = _make_archive(tmp_path)
+    calls: list[str] = []
+
+    def fake_download(url: str, target: Path) -> None:
+        calls.append(url)
+        Path(target).write_bytes(payload)
+
+    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", fake_download)
+    monkeypatch.setattr(train_cifar10, "CIFAR10_MD5", hashlib.md5(payload).hexdigest())
+    data = tmp_path / "data"
+    folder = train_cifar10.ensure_cifar10_train_batches(data)
+
+    assert calls == [train_cifar10.CIFAR10_URL]
+    assert folder == data / "cifar-10-batches-py"
+    assert sorted(path.name for path in folder.iterdir()) == list(train_cifar10.TRAIN_BATCH_FILES)
+    # A verified archive stays, so a lost folder is extracted again without a download.
+    assert (data / "cifar-10-python.tar.gz").read_bytes() == payload
