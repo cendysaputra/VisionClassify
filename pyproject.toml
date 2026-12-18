@@ -78,7 +78,7 @@ include = [
 
 [tool.coverage.report]
 show_missing = true
-# Coverage is 98% after this pull request; fail CI if a change drops it well below.
-fail_under = 95
+# Coverage is 98.7%; fail CI if a change leaves new lines untested.
+fail_under = 98
 skip_covered = true
 exclude_also = ['if __name__ == "__main__":', "if TYPE_CHECKING:"]
