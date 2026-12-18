@@ -316,3 +316,27 @@ def test_main_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
         "num_workers": 2,
         "device": None,
     }
+
+
+def test_main_passes_flags_on(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    args = _parsed_args(
+        monkeypatch,
+        "--data-dir",
+        str(tmp_path),
+        "--val-size",
+        "1000",
+        "--epochs",
+        "2",
+        "--lr",
+        "1e-4",
+        "--seed",
+        "7",
+        "--device",
+        "cpu",
+    )
+    assert args["data_dir"] == str(tmp_path)
+    assert args["val_size"] == 1000
+    assert args["epochs"] == 2
+    assert args["lr"] == 1e-4
+    assert args["seed"] == 7
+    assert args["device"] == "cpu"
