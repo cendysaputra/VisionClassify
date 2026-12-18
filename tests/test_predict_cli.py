@@ -172,3 +172,14 @@ def test_json_probabilities_are_rounded_to_six_digits() -> None:
     record = predict.prediction_record(Path("x.png"), prediction)
     assert record["probability"] == 0.123457
     assert record["top"] == [{"label": "Kapal", "probability": 0.123457}]
+
+
+
+def test_top_refuses_text_that_is_not_a_number(
+    tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        predict.main([str(_png(tmp_path / "a.png")), "--top", "dua"])
+    assert exit_info.value.code == 2
+    assert "--top" in capsys.readouterr().err
+    assert backend.sizes == []
