@@ -466,3 +466,12 @@ def test_confidence_at_the_threshold_is_not_low() -> None:
     output[0] -= 1e-6
     output[2] += 1e-6
     assert summarize_prediction(output).low_confidence
+
+
+
+def test_class_probabilities_accept_a_single_batch_row() -> None:
+    flat = np.linspace(0.0, 1.0, len(CLASS_NAMES))
+    np.testing.assert_array_equal(class_probabilities(flat[np.newaxis, :]), flat)
+    np.testing.assert_array_equal(class_probabilities(flat), flat)
+    with pytest.raises(ValueError):
+        class_probabilities(np.vstack([flat, flat]))
