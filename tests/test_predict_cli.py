@@ -145,3 +145,78 @@ def test_empty_folder_fails_before_loading_a_model(
         predict.main([str(tmp_path)])
     assert exit_info.value.code == 2
     assert "tidak ada berkas" in capsys.readouterr().err
+
+
+
+def test_photos_are_turned_upright_like_in_the_app(tmp_path: Path, backend: _Backend) -> None:
+    image = Image.new("RGB", (40, 30), (20, 40, 60))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation: rotate 90 degrees clockwise to view.
+    path = tmp_path / "miring.jpg"
+    image.save(path, format="JPEG", exif=exif)
+    assert predict.main([str(path)]) == 0
+    assert backend.sizes == [(30, 40)]
+
+
+
+def test_top_larger_than_the_ranking_lists_every_guess_once() -> None:
+    text = predict.format_prediction(Path("x.png"), _prediction(), top=10)
+    assert text.splitlines() == ["x.png: Kapal (91.00%)", "  2. Truk (6.00%)", "  3. Mobil (3.00%)"]
+    record = predict.prediction_record(Path("x.png"), _prediction(), top=10)
+    assert [item["label"] for item in record["top"]] == ["Kapal", "Truk", "Mobil"]
+
+
+
+def test_json_probabilities_are_rounded_to_six_digits() -> None:
+    prediction = Prediction("Kapal", 0.123456789, False, (RankedClass("Kapal", 0.123456789),))
+    record = predict.prediction_record(Path("x.png"), prediction)
+    assert record["probability"] == 0.123457
+    assert record["top"] == [{"label": "Kapal", "probability": 0.123457}]
+
+
+
+def test_top_refuses_text_that_is_not_a_number(
+    tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        predict.main([str(_png(tmp_path / "a.png")), "--top", "dua"])
+    assert exit_info.value.code == 2
+    assert "--top" in capsys.readouterr().err
+    assert backend.sizes == []
+
+
+
+def test_files_and_folders_keep_the_order_given(tmp_path: Path, backend: _Backend) -> None:
+    folder = tmp_path / "foto"
+    folder.mkdir()
+    _png(folder / "b.png")
+    _png(folder / "a.png")
+    last = _png(tmp_path / "z.png")
+    first = _png(tmp_path / "y.png")
+    assert predict.expand_paths([first, folder, last]) == [first, folder / "a.png", folder / "b.png", last]
+
+
+
+def test_json_keeps_non_ascii_labels_readable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = _Backend(_prediction(label="Kafé"))
+    monkeypatch.setattr(predict, "load_cifar_backend", lambda: fake)
+    assert predict.main([str(_png(tmp_path / "a.png")), "--json"]) == 0
+    out = capsys.readouterr().out
+    assert '"label": "Kafé"' in out
+    assert "\\u" not in out
+
+
+
+def test_json_output_when_every_file_fails(
+    tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    broken = tmp_path / "rusak.png"
+    broken.write_bytes(b"bukan gambar")
+    assert predict.main([str(broken), "--json"]) == 1
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == []
+    assert captured.err.startswith(f"{broken}: ")
