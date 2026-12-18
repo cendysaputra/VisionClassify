@@ -1,4 +1,5 @@
 import hashlib
+import io
 import pickle
 import sys
 import tarfile
@@ -176,3 +177,21 @@ def test_a_kept_archive_is_extracted_again_without_downloading(
     monkeypatch.setattr(train_cifar10, "CIFAR10_MD5", hashlib.md5(payload).hexdigest())
     folder = train_cifar10.ensure_cifar10_train_batches(data)
     assert all((folder / name).is_file() for name in train_cifar10.TRAIN_BATCH_FILES)
+
+
+def test_an_archive_that_writes_outside_the_data_folder_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    archive = data / "cifar-10-python.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        member = tarfile.TarInfo("../outside.txt")
+        content = b"tidak boleh keluar"
+        member.size = len(content)
+        tar.addfile(member, io.BytesIO(content))
+    monkeypatch.setattr(train_cifar10, "CIFAR10_MD5", hashlib.md5(archive.read_bytes()).hexdigest())
+    # The checksum guards against a corrupt download; the tar filter guards the disk.
+    with pytest.raises(tarfile.FilterError):
+        train_cifar10.ensure_cifar10_train_batches(data)
+    assert not (tmp_path / "outside.txt").exists()
