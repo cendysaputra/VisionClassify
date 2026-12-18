@@ -289,3 +289,30 @@ def test_training_preprocessing_layout() -> None:
     assert out.flags["C_CONTIGUOUS"]
     assert float(out.min()) == -1.0
     assert float(train_cifar10._preprocess_array(white).max()) == 1.0
+
+
+def _parsed_args(monkeypatch: pytest.MonkeyPatch, *argv: str) -> dict[str, object]:
+    captured: dict[str, object] = {}
+    monkeypatch.setattr(train_cifar10, "train_and_export", lambda args: captured.update(vars(args)))
+    monkeypatch.setattr(sys, "argv", ["train_cifar10.py", *argv])
+    train_cifar10.main()
+    return captured
+
+
+def test_main_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    from classify import MODEL_FILENAME
+
+    assert _parsed_args(monkeypatch) == {
+        "data_dir": str(ROOT / "data"),
+        "output": str(ROOT / MODEL_FILENAME),
+        "provenance_out": str(ROOT / "results" / "provenance" / "train_run.json"),
+        "val_size": 5000,
+        "epochs": 5,
+        "batch_size": 64,
+        "lr": 5e-5,
+        "weight_decay": 0.01,
+        "label_smoothing": 0.05,
+        "seed": 42,
+        "num_workers": 2,
+        "device": None,
+    }
