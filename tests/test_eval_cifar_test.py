@@ -233,3 +233,17 @@ def test_main_write_results_names_the_model_by_its_checksum(
     assert metrics["model_bytes"] == model.stat().st_size
     # Same "<sha256>  <name>" line sha256sum prints, so it can be checked with sha256sum -c.
     assert (results / "model_sha256.txt").read_text(encoding="utf-8") == f"{digest}  model.onnx\n"
+
+
+def test_main_write_results_draws_the_confusion_matrix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results", wrong=50)
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    # The path is stored relative to the repository, as the README links it.
+    assert metrics["confusion_matrix_png"] == "results/confusion_matrix_tta.png"
+    png = tmp_path / metrics["confusion_matrix_png"]
+    with Image.open(png) as image:
+        assert image.format == "PNG"
+        # Ten 86-pixel cells plus the label margins.
+        assert image.size == (108 + 10 * 86 + 20, 78 + 10 * 86 + 36)
