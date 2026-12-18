@@ -132,3 +132,9 @@ def test_load_all_shards_drops_flips_when_a_shard_has_none(tmp_path: Path) -> No
     _, flip_features, _ = trainer._load_all_shards(tmp_path)
     # Half the flips would misalign features and labels, so none are used.
     assert flip_features is None
+
+
+def test_load_all_shards_refuses_missing_or_repeated_images(tmp_path: Path) -> None:
+    _write_shards(tmp_path, [(0, 25000), (24999, 49999)])
+    with pytest.raises(RuntimeError, match="cover indices 0..49999 exactly"):
+        trainer._load_all_shards(tmp_path)
