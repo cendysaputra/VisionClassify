@@ -186,3 +186,10 @@ def test_main_train_writes_the_model_and_record_the_app_reads(monkeypatch: pytes
     # The validation split comes from the training set (AGENTS.md rule 8).
     assert values["val_size"] == 5000
     assert values["seed"] == 42
+
+
+def test_main_needs_a_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["train_cifar10_dinov2.py"])
+    with pytest.raises(SystemExit) as excinfo:
+        trainer.main()
+    assert excinfo.value.code == 2
