@@ -226,3 +226,15 @@ def test_main_maps_every_row_to_its_label(
     ]
     assert label_index == expected
     assert keys == [label.key for label in LABELS]
+
+
+def test_main_pads_and_truncates_to_the_clip_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, tokenizer = _run_main(tmp_path, monkeypatch)
+    # Same 77-token, end-of-text padded input the text model was exported for.
+    assert tokenizer.settings == {
+        "max_length": builder.CONTEXT_LENGTH,
+        "length": builder.CONTEXT_LENGTH,
+        "pad_id": builder.PAD_ID,
+    }
