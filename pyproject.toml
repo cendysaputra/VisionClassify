@@ -62,9 +62,19 @@ ignore_missing_imports = true
 # Inside a folder .gitignore already skips; editing .gitignore would retrigger
 # the Verify General mode workflow.
 data_file = ".pytest_cache/.coverage"
-# Same files mypy checks: the app and the CLI. The training and evaluation scripts
-# run in the model workflows, not in the unit tests.
-include = ["app.py", "ui.py", "classify.py", "general.py", "general_labels.py", "scripts/predict.py"]
+# The app, the CLI, and the evaluation and embedding scripts, which the tests run
+# end to end with fake models. The training scripts need a GPU and are left out.
+include = [
+    "app.py",
+    "ui.py",
+    "classify.py",
+    "general.py",
+    "general_labels.py",
+    "scripts/predict.py",
+    "scripts/eval_cifar_test.py",
+    "scripts/eval_general.py",
+    "scripts/build_general_embeddings.py",
+]
 
 [tool.coverage.report]
 show_missing = true
