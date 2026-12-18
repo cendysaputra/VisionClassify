@@ -252,3 +252,12 @@ def test_main_prints_the_checksums_of_what_it_used(
     assert f"tokenizer sha256: {tokenizer}" in out
     assert f"wrote {output}" in out
     assert "templates=ensemble" in out
+
+
+def test_main_refuses_a_text_model_of_the_wrong_width(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A ViT-B text model gives 512-d vectors that cannot be compared with ViT-L images.
+    with pytest.raises(SystemExit, match="Unexpected embedding size 512"):
+        _run_main(tmp_path, monkeypatch, dim=512)
+    assert not (tmp_path / "data" / "pack.npz").exists()
