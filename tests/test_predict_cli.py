@@ -194,3 +194,15 @@ def test_files_and_folders_keep_the_order_given(tmp_path: Path, backend: _Backen
     last = _png(tmp_path / "z.png")
     first = _png(tmp_path / "y.png")
     assert predict.expand_paths([first, folder, last]) == [first, folder / "a.png", folder / "b.png", last]
+
+
+
+def test_json_keeps_non_ascii_labels_readable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = _Backend(_prediction(label="Kafé"))
+    monkeypatch.setattr(predict, "load_cifar_backend", lambda: fake)
+    assert predict.main([str(_png(tmp_path / "a.png")), "--json"]) == 0
+    out = capsys.readouterr().out
+    assert '"label": "Kafé"' in out
+    assert "\\u" not in out
