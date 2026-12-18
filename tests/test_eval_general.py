@@ -244,3 +244,30 @@ def test_main_scores_the_pack_given_with_embeddings(
     out = capsys.readouterr().out
     assert f"embeddings: {other}" in out
     assert "256-way Top-1: 1/3 = 0.3333" in out
+
+
+def test_main_compares_packs_on_the_same_image_embeddings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = np.eye(len(LABELS), general.EMBED_DIM, dtype=np.float32)
+    rows[[_index("house"), _index("apple")]] = rows[[_index("apple"), _index("house")]]
+    swapped = _save_pack(tmp_path / "tukar.npz", rows)
+    out = tmp_path / "banding" / "comparison.json"
+    _, session = _run_main(
+        tmp_path,
+        monkeypatch,
+        ["house", "rock", "apple"],
+        "--compare",
+        f"tukar={swapped}",
+        "--comparison-out",
+        str(out),
+    )
+    comparison = json.loads(out.read_text(encoding="utf-8"))
+    assert comparison == {
+        "images": 3,
+        "batch_size": 1,
+        # The swapped images tie with 254 other labels at 0, so they miss the top 5 too.
+        "tukar": {"top1_256": 1, "top5_256": 1, "top1_51": 1},
+    }
+    # Both packs were scored from one pass over the images.
+    assert session.batch_sizes == [1, 1, 1]
