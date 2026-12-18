@@ -378,3 +378,13 @@ def test_softmax_is_stable_and_works_per_row() -> None:
     assert np.allclose(probs[1], 1.0 / 3.0)
     with pytest.raises(ValueError):
         softmax(np.array([[np.inf, 0.0]]))
+
+
+
+def test_load_cifar_backend_reports_a_missing_file(tmp_path: Path) -> None:
+    from classify import load_cifar_backend
+
+    missing = tmp_path / MODEL_FILENAME
+    with pytest.raises(FileNotFoundError) as error:
+        load_cifar_backend(missing)
+    assert error.value.args == (missing,)
