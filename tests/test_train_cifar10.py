@@ -208,3 +208,10 @@ def test_stratified_split_rejects_empty_or_2d_labels() -> None:
         train_cifar10.stratified_split_indices(np.array([], dtype=np.int64), val_size=10)
     with pytest.raises(ValueError, match="non-empty 1D"):
         train_cifar10.stratified_split_indices(np.zeros((10, 2), dtype=np.int64), val_size=10)
+
+
+def test_stratified_split_rejects_a_class_with_too_few_images() -> None:
+    # Class 1 has 2 images, and a validation share of 2 would take both.
+    labels = np.array([0] * 20 + [1] * 2, dtype=np.int64)
+    with pytest.raises(ValueError, match="too few samples"):
+        train_cifar10.stratified_split_indices(labels, val_size=4)
