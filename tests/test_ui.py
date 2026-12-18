@@ -61,3 +61,13 @@ def test_probability_bar_draws_nothing_for_a_nan_probability() -> None:
     assert 'style="width: 0.00%;"' in html
     assert "<span>0.00%</span>" in html
     assert 'aria-valuenow="0.0"' in html
+
+
+
+def test_result_card_escapes_the_label_and_english_name() -> None:
+    from ui import result_card_html
+
+    html = result_card_html("<img src=x>", 0.5, english='"rock" & <b>')
+    assert "<img" not in html and "<b>" not in html
+    assert '<div class="hasil-kelas">&lt;img src=x&gt;</div>' in html
+    assert '<div class="hasil-en">&quot;rock&quot; &amp; &lt;b&gt;</div>' in html
