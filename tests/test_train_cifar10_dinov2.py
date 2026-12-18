@@ -79,3 +79,15 @@ def test_shard_slice_spreads_the_remainder_over_the_first_shards() -> None:
 def test_shard_slice_allows_more_shards_than_images() -> None:
     slices = [trainer.shard_slice(2, i, 3) for i in range(3)]
     assert slices == [(0, 1), (1, 2), (2, 2)]
+
+
+def test_fold_standard_scaler_survives_a_constant_feature() -> None:
+    weight = np.ones((2, 3), dtype=np.float32)
+    bias = np.zeros(2, dtype=np.float32)
+    mean = np.array([1.0, 2.0, 3.0], dtype=np.float32)
+    scale = np.array([1.0, 0.0, 2.0], dtype=np.float32)  # feature 1 never varies
+    w_folded, b_folded = trainer.fold_standard_scaler(weight, bias, mean, scale)
+    # A zero scale must not put inf or nan into the exported ONNX head.
+    assert np.isfinite(w_folded).all()
+    assert np.isfinite(b_folded).all()
+    assert w_folded.dtype == np.float32
