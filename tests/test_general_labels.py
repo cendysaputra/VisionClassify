@@ -55,3 +55,13 @@ def test_label_keys_are_unique() -> None:
     keys = [label.key for label in LABELS]
     assert len(keys) == len(set(keys))
     assert all(key == key.strip() and key for key in keys)
+
+
+
+def test_no_two_labels_share_a_prompt() -> None:
+    owner: dict[str, str] = {}
+    for label in LABELS:
+        prompts = prompt_texts(label)
+        assert len(prompts) == len(set(prompts)), label.key
+        for prompt in prompts:
+            assert owner.setdefault(prompt, label.key) == label.key, prompt
