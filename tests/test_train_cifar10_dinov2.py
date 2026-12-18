@@ -91,3 +91,12 @@ def test_fold_standard_scaler_survives_a_constant_feature() -> None:
     assert np.isfinite(w_folded).all()
     assert np.isfinite(b_folded).all()
     assert w_folded.dtype == np.float32
+
+
+def test_sha256_reads_files_larger_than_one_chunk(tmp_path: Path) -> None:
+    import hashlib
+
+    path = tmp_path / "besar.bin"
+    payload = bytes(range(256)) * 9000  # a little over 2 MiB, so three reads
+    path.write_bytes(payload)
+    assert trainer._sha256(path) == hashlib.sha256(payload).hexdigest()
