@@ -8,6 +8,7 @@ from general_labels import (
     NULL_PROMPTS,
     SPECIAL_PROMPTS,
     _article,
+    label_by_id,
     labels_by_category,
     prompt_texts,
 )
@@ -84,3 +85,11 @@ def test_category_keys_and_titles_are_unique() -> None:
     assert len(category_keys) == len(set(category_keys))
     assert len(titles) == len(set(titles))
     assert {label.category for label in LABELS} == set(category_keys)
+
+
+
+def test_label_by_id_finds_every_label() -> None:
+    for label in LABELS:
+        assert label_by_id(label.name_id) is label
+    assert label_by_id("Bukan label") is None
+    assert label_by_id("") is None
