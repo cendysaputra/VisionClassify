@@ -230,3 +230,11 @@ def test_stratified_split_depends_on_the_seed() -> None:
     _, val_b = train_cifar10.stratified_split_indices(labels, val_size=100, seed=2)
     assert not np.array_equal(val_a, val_b)
     assert np.bincount(labels[val_b]).tolist() == [10] * 10
+
+
+def test_hash_file_matches_hashlib_over_several_chunks(tmp_path: Path) -> None:
+    payload = np.random.default_rng(3).integers(0, 256, (5 << 19), dtype=np.uint8).tobytes()
+    path = tmp_path / "blob.bin"
+    path.write_bytes(payload)
+    assert train_cifar10._hash_file(path, "md5") == hashlib.md5(payload).hexdigest()
+    assert train_cifar10._hash_file(path, "sha256") == hashlib.sha256(payload).hexdigest()
