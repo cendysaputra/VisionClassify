@@ -142,3 +142,72 @@ def test_cache_file_keeps_nothing_when_the_checksum_is_wrong(
     with pytest.raises(SystemExit, match="SHA-256 mismatch"):
         builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", "0" * 64)
     assert list(tmp_path.iterdir()) == []
+
+
+class _FileTokenizer(_Tokenizer):
+    """Stands in for tokenizers.Tokenizer.from_file(...) and records its settings."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.settings: dict[str, int] = {}
+
+    def enable_truncation(self, max_length: int) -> None:
+        self.settings["max_length"] = max_length
+
+    def enable_padding(self, length: int, pad_id: int) -> None:
+        self.settings["length"] = length
+        self.settings["pad_id"] = pad_id
+
+
+class _ClipTextSession:
+    """A different fixed vector per prompt length, `dim` wide."""
+
+    def __init__(self, dim: int = builder.EMBED_DIM) -> None:
+        self.dim = dim
+
+    def run(self, names: list[str], feeds: dict[str, np.ndarray]) -> list[np.ndarray]:
+        firsts = feeds["input_ids"][:, 0]
+        rows = [np.random.default_rng(int(first)).normal(size=self.dim) for first in firsts]
+        return [np.stack(rows).astype(np.float32)]
+
+
+def _run_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *extra: str,
+    dim: int = builder.EMBED_DIM,
+) -> tuple[Path, _FileTokenizer]:
+    """Run main() with a fake tokenizer and text model; returns the pack path."""
+    import types
+
+    import onnxruntime
+
+    tokenizer = _FileTokenizer()
+    fake_tokenizers = types.ModuleType("tokenizers")
+    fake_tokenizers.__dict__["Tokenizer"] = types.SimpleNamespace(from_file=lambda path: tokenizer)
+    monkeypatch.setitem(sys.modules, "tokenizers", fake_tokenizers)
+    monkeypatch.setattr(onnxruntime, "InferenceSession", lambda *args, **kwargs: _ClipTextSession(dim))
+    cached = tmp_path / "unduhan"
+    cached.mkdir()
+
+    def fake_cache_file(env: str, url: str, filename: str, sha256: str) -> Path:
+        path = cached / filename
+        path.write_bytes(filename.encode())
+        return path
+
+    monkeypatch.setattr(builder, "_cache_file", fake_cache_file)
+    output = tmp_path / "data" / "pack.npz"
+    monkeypatch.setattr(sys, "argv", ["build_general_embeddings.py", "--output", str(output), *extra])
+    builder.main()
+    return output, tokenizer
+
+
+def test_main_writes_a_pack_the_app_accepts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import general
+
+    output, _ = _run_main(tmp_path, monkeypatch)
+    # The builder and general.load_embedding_pack must agree on the file format.
+    pack = general.load_embedding_pack(output)
+    assert pack["embeddings"].shape[1] == general.EMBED_DIM
+    assert pack["null_embeddings"].shape == (len(general.NULL_PROMPTS), general.EMBED_DIM)
+    np.testing.assert_allclose(np.linalg.norm(pack["embeddings"], axis=1), 1.0, rtol=1e-5)
