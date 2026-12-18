@@ -101,3 +101,16 @@ def test_labels_without_custom_prompts_get_one_default_prompt() -> None:
     assert plain
     for label in plain:
         assert prompt_texts(label) == (f"a photo of {_article(label.name_en)} {label.name_en}.",)
+
+
+
+def test_labels_cannot_be_changed_at_runtime() -> None:
+    import dataclasses
+
+    import pytest
+
+    label = LABELS[0]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        label.name_id = "Diubah"  # type: ignore[misc]
+    assert isinstance(LABELS, tuple)
+    assert all(isinstance(item.prompts, tuple) for item in LABELS)
