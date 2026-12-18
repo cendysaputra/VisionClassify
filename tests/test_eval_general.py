@@ -280,3 +280,14 @@ def test_main_rejects_a_compare_entry_without_a_name(
         _run_main(tmp_path, monkeypatch, [], "--compare", "tanpa_nama.npz")
     assert excinfo.value.code == 2
     assert "--compare entry must be NAME=PATH" in capsys.readouterr().err
+
+
+def test_main_batches_images_when_asked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    results, session = _run_main(
+        tmp_path, monkeypatch, ["house", "rock", "apple"], "--batch-size", "2", "--write-results"
+    )
+    assert session.batch_sizes == [2, 1]
+    metrics = json.loads((results / "general_metrics.json").read_text(encoding="utf-8"))
+    # The batch size is recorded because the INT8 model's output depends on it.
+    assert metrics["batch_size"] == 2
+    assert metrics["all_256_top1_accuracy"] == 1.0
