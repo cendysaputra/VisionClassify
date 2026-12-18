@@ -247,3 +247,33 @@ def test_main_write_results_draws_the_confusion_matrix(
         assert image.format == "PNG"
         # Ten 86-pixel cells plus the label margins.
         assert image.size == (108 + 10 * 86 + 20, 78 + 10 * 86 + 36)
+
+
+def _write_train_run(tmp_path: Path, model_sha256: str) -> None:
+    provenance = tmp_path / "results" / "provenance"
+    provenance.mkdir(parents=True)
+    record = {
+        "script": "scripts/train_cifar10_dinov2.py",
+        "base_model": "facebook/dinov2-with-registers-base",
+        "model_architecture": "DINOv2-B/14 + linear head (ONNX)",
+        "model_sha256": model_sha256,
+        "test_set_used_for_training": False,
+        "test_set_used_for_selection": False,
+    }
+    (provenance / "train_run.json").write_text(json.dumps(record), encoding="utf-8")
+
+
+def test_main_takes_provenance_from_the_matching_train_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "model.onnx").write_bytes(b"model palsu")
+    _write_train_run(tmp_path, evaluator.sha256(tmp_path / "model.onnx"))
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["model_architecture"] == "DINOv2-B/14 + linear head (ONNX)"
+    assert metrics["source_model"] == (
+        "scripts/train_cifar10_dinov2.py (base: facebook/dinov2-with-registers-base)"
+    )
+    assert metrics["test_set_used_for_training"] is False
+    assert metrics["test_set_used_for_selection"] is False
+    assert metrics["provenance"] == "results/provenance/train_run.json"
