@@ -306,3 +306,39 @@ def test_a_rerun_with_the_same_upload_reuses_the_cached_result(monkeypatch: pyte
         assert len(calls) == 1
     finally:
         st.cache_data.clear()
+
+
+def test_unexpected_umum_load_error_shows_a_retry_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    import general
+
+    def broken() -> Never:
+        raise RuntimeError("sesi ONNX meledak")
+
+    monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
+    monkeypatch.setattr(general, "load_backend", broken)
+    st.cache_resource.clear()
+    try:
+        app = AppTest.from_file(APP_PATH, default_timeout=60)
+        app.session_state["classifier_mode"] = "Umum"
+        app.run()
+        assert not app.exception
+        assert "Muat ulang halaman" in app.error[0].value
+        assert "meledak" not in app.error[0].value
+        assert not app.file_uploader
+        assert "loaded_model_kind" not in app.session_state
+    finally:
+        st.cache_resource.clear()
+
+
+def test_umum_mode_with_cached_weights_shows_the_uploader(monkeypatch: pytest.MonkeyPatch) -> None:
+    import general
+
+    monkeypatch.setattr(general, "vision_weights_cached", lambda: True)
+    app = _umum_app(monkeypatch, "sure")
+    try:
+        assert not app.exception
+        assert not app.error
+        assert app.file_uploader
+        assert app.session_state["loaded_model_kind"] == "Umum"
+    finally:
+        st.cache_resource.clear()
