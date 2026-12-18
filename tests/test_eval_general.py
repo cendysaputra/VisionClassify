@@ -208,3 +208,14 @@ def test_committed_general_metrics_have_the_fields_the_eval_writes(
     # Fixed baselines are copied from earlier verify runs, not recomputed.
     assert committed["baseline_vit_b16"] == written["baseline_vit_b16"]
     assert committed["baseline_vit_b32"] == written["baseline_vit_b32"]
+
+
+def test_main_refuses_to_record_results_for_another_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        _run_main(tmp_path, monkeypatch, [], "--embeddings", "lain.npz", "--write-results")
+    assert excinfo.value.code == 2
+    # general_metrics.json describes the committed pack only.
+    assert "--write-results only records the committed embedding pack" in capsys.readouterr().err
+    assert not (tmp_path / "results").exists()
