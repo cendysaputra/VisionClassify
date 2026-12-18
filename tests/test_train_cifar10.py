@@ -276,3 +276,16 @@ def test_provenance_record_keeps_hyperparameters_and_checksum(tmp_path: Path) ->
     created = datetime.fromisoformat(str(record["created_at_utc"]))
     assert created.utcoffset() == timedelta(0)
     assert json.loads(json.dumps(record)) == record
+
+
+def test_training_preprocessing_layout() -> None:
+    from classify import MODEL_INPUT_SIZE
+
+    black = np.zeros((32, 32, 3), dtype=np.uint8)
+    white = np.full((32, 32, 3), 255, dtype=np.uint8)
+    out = train_cifar10._preprocess_array(black)
+    assert out.shape == (3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE)
+    assert out.dtype == np.float32
+    assert out.flags["C_CONTIGUOUS"]
+    assert float(out.min()) == -1.0
+    assert float(train_cifar10._preprocess_array(white).max()) == 1.0
