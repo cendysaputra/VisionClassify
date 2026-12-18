@@ -54,3 +54,17 @@ def test_preprocess_batch_matches_classify_preprocess() -> None:
     batched = trainer.preprocess_batch(raw)
     for i in range(2):
         np.testing.assert_array_equal(batched[i : i + 1], preprocess(Image.fromarray(raw[i])))
+
+
+def test_preprocess_batch_flip_mirrors_the_image_before_resizing() -> None:
+    from PIL import Image
+
+    from classify import preprocess
+
+    rng = np.random.default_rng(1)
+    raw = rng.integers(0, 256, size=(2, 32, 32, 3), dtype=np.uint8)
+    flipped = trainer.preprocess_batch(raw, flip=True)
+    for i in range(2):
+        mirrored = Image.fromarray(raw[i]).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        # The flip view must be what the app would see for a mirrored photo.
+        np.testing.assert_array_equal(flipped[i : i + 1], preprocess(mirrored))
