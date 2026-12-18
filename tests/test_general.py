@@ -539,3 +539,11 @@ def test_mock_backend_rejects_an_unknown_kind(monkeypatch: pytest.MonkeyPatch) -
 def test_softmax_rejects_scores_that_are_not_numbers() -> None:
     with pytest.raises(GeneralModelError, match="Skor label tidak valid"):
         general._softmax(np.array([0.2, np.nan, 0.1]))
+
+
+def test_softmax_is_stable_for_large_scores() -> None:
+    # Subtracting the maximum keeps exp() finite even at LOGIT_SCALE x 10.
+    probabilities = general._softmax(np.array([10.0, 9.99, -10.0]))
+    assert np.isfinite(probabilities).all()
+    assert probabilities.sum() == pytest.approx(1.0)
+    assert probabilities[0] > probabilities[1] > probabilities[2]
