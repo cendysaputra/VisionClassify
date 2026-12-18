@@ -7,6 +7,7 @@ from general_labels import (
     LABELS,
     NULL_PROMPTS,
     SPECIAL_PROMPTS,
+    _article,
     labels_by_category,
     prompt_texts,
 )
@@ -65,3 +66,12 @@ def test_no_two_labels_share_a_prompt() -> None:
         assert len(prompts) == len(set(prompts)), label.key
         for prompt in prompts:
             assert owner.setdefault(prompt, label.key) == label.key, prompt
+
+
+
+def test_prompts_use_the_right_article() -> None:
+    for label in LABELS:
+        for prompt in (*prompt_texts(label), *NULL_PROMPTS):
+            article, following = prompt.split(" ", 2)[:2]
+            assert article in ("a", "an"), prompt
+            assert article == _article(following), prompt
