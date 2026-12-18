@@ -206,3 +206,17 @@ def test_json_keeps_non_ascii_labels_readable(
     out = capsys.readouterr().out
     assert '"label": "Kafé"' in out
     assert "\\u" not in out
+
+
+
+def test_json_output_when_every_file_fails(
+    tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json
+
+    broken = tmp_path / "rusak.png"
+    broken.write_bytes(b"bukan gambar")
+    assert predict.main([str(broken), "--json"]) == 1
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == []
+    assert captured.err.startswith(f"{broken}: ")
