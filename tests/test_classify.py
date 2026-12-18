@@ -359,3 +359,153 @@ def test_top_indices_handles_empty_input_and_non_positive_k() -> None:
     assert top_indices(np.array([]), 3) == []
     assert top_indices(np.array([0.2, 0.8]), 0) == []
     assert top_indices(np.array([0.2, 0.8]), 5) == [1, 0]
+
+
+
+def test_tta_views_refuse_an_unknown_policy() -> None:
+    batch = np.zeros((1, 3, 4, 4), dtype=np.float32)
+    with pytest.raises(ValueError, match="'putar'"):
+        tta_views(batch, "putar")
+
+
+
+def test_softmax_is_stable_and_works_per_row() -> None:
+    logits = np.array([[1000.0, 999.0, 0.0], [0.0, 0.0, 0.0]])
+    probs = softmax(logits)
+    assert np.isfinite(probs).all()
+    assert np.allclose(probs.sum(axis=1), 1.0)
+    assert probs[0, 0] > probs[0, 1] > probs[0, 2]
+    assert np.allclose(probs[1], 1.0 / 3.0)
+    with pytest.raises(ValueError):
+        softmax(np.array([[np.inf, 0.0]]))
+
+
+
+def test_load_cifar_backend_reports_a_missing_file(tmp_path: Path) -> None:
+    from classify import load_cifar_backend
+
+    missing = tmp_path / MODEL_FILENAME
+    with pytest.raises(FileNotFoundError) as error:
+        load_cifar_backend(missing)
+    assert error.value.args == (missing,)
+
+
+
+def test_cifar_backend_runs_one_prediction_at_a_time() -> None:
+    import threading
+    import time
+
+    from classify import CifarBackend
+
+    class _SlowSession(_CifarSession):
+        def __init__(self) -> None:
+            super().__init__(np.zeros(len(CLASS_NAMES), dtype=np.float32))
+            self.active = 0
+            self.most_active = 0
+
+        def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+            self.active += 1
+            self.most_active = max(self.most_active, self.active)
+            time.sleep(0.02)
+            self.active -= 1
+            return super().run(output_names, input_feed)
+
+    session = _SlowSession()
+    backend = CifarBackend(session)
+    batch = np.zeros((1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE), dtype=np.float32)
+    threads = [threading.Thread(target=backend.predict_logits, args=(batch,)) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(session.batches) == 4
+    assert session.most_active == 1
+
+
+
+def test_preview_leaves_the_original_untouched() -> None:
+    original = Image.new("RGB", (1000, 500), (40, 50, 60))
+    preview = preview_image(original, max_side=100)
+    assert preview.size == (100, 50)
+    assert original.size == (1000, 500)
+    assert preview is not original
+
+
+
+def test_center_square_is_centred_and_detached() -> None:
+    from classify import center_square
+
+    image = Image.new("RGB", (7, 4), (0, 0, 0))
+    image.putpixel((1, 0), (255, 0, 0))
+    square = center_square(image)
+    assert square.size == (4, 4)
+    # Margin (7 - 4) // 2 = 1, so column 1 of the image is column 0 of the square.
+    assert square.getpixel((0, 0)) == (255, 0, 0)
+    square.putpixel((0, 0), (0, 255, 0))
+    assert image.getpixel((1, 0)) == (255, 0, 0)
+
+
+
+def test_summarize_prediction_ranks_every_class() -> None:
+    output = np.linspace(0.01, 0.1, len(CLASS_NAMES))
+    output = output / output.sum()
+    summary = summarize_prediction(output)
+    probabilities = [item.probability for item in summary.ranking]
+    assert [item.label for item in summary.ranking] == list(reversed(CLASS_NAMES))
+    assert probabilities == sorted(probabilities, reverse=True)
+    assert sum(probabilities) == pytest.approx(1.0)
+
+
+
+def test_confidence_at_the_threshold_is_not_low() -> None:
+    output = np.zeros(len(CLASS_NAMES))
+    output[0] = LOW_CONFIDENCE_THRESHOLD
+    output[1] = 1.0 - LOW_CONFIDENCE_THRESHOLD - 0.01
+    output[2] = 0.01
+    assert not summarize_prediction(output).low_confidence
+    output[0] -= 1e-6
+    output[2] += 1e-6
+    assert summarize_prediction(output).low_confidence
+
+
+
+def test_class_probabilities_accept_a_single_batch_row() -> None:
+    flat = np.linspace(0.0, 1.0, len(CLASS_NAMES))
+    np.testing.assert_array_equal(class_probabilities(flat[np.newaxis, :]), flat)
+    np.testing.assert_array_equal(class_probabilities(flat), flat)
+    with pytest.raises(ValueError):
+        class_probabilities(np.vstack([flat, flat]))
+
+
+
+def test_horizontal_flip_returns_a_contiguous_copy() -> None:
+    batch = np.arange(2 * 3 * 2 * 4, dtype=np.float32).reshape(2, 3, 2, 4)
+    before = batch.copy()
+    flipped = horizontal_flip(batch)
+    assert flipped.flags["C_CONTIGUOUS"]
+    assert not np.shares_memory(flipped, batch)
+    flipped[...] = 0
+    np.testing.assert_array_equal(batch, before)
+
+
+
+def test_cifar_backend_uses_the_model_tensor_names() -> None:
+    from classify import CifarBackend
+
+    class _RenamedSession:
+        def __init__(self) -> None:
+            self.calls: list[tuple[list[str] | None, list[str]]] = []
+
+        def get_inputs(self) -> list[_Node]:
+            return [_Node("input")]
+
+        def get_outputs(self) -> list[_Node]:
+            return [_Node("output")]
+
+        def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+            self.calls.append((output_names, list(input_feed)))
+            return [np.zeros((input_feed["input"].shape[0], len(CLASS_NAMES)), dtype=np.float32)]
+
+    session = _RenamedSession()
+    CifarBackend(session).predict(Image.new("RGB", (32, 32)))
+    assert session.calls == [(["output"], ["input"])]
