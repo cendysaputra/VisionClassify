@@ -388,3 +388,35 @@ def test_load_cifar_backend_reports_a_missing_file(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError) as error:
         load_cifar_backend(missing)
     assert error.value.args == (missing,)
+
+
+
+def test_cifar_backend_runs_one_prediction_at_a_time() -> None:
+    import threading
+    import time
+
+    from classify import CifarBackend
+
+    class _SlowSession(_CifarSession):
+        def __init__(self) -> None:
+            super().__init__(np.zeros(len(CLASS_NAMES), dtype=np.float32))
+            self.active = 0
+            self.most_active = 0
+
+        def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+            self.active += 1
+            self.most_active = max(self.most_active, self.active)
+            time.sleep(0.02)
+            self.active -= 1
+            return super().run(output_names, input_feed)
+
+    session = _SlowSession()
+    backend = CifarBackend(session)
+    batch = np.zeros((1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE), dtype=np.float32)
+    threads = [threading.Thread(target=backend.predict_logits, args=(batch,)) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(session.batches) == 4
+    assert session.most_active == 1
