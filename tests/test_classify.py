@@ -454,3 +454,15 @@ def test_summarize_prediction_ranks_every_class() -> None:
     assert [item.label for item in summary.ranking] == list(reversed(CLASS_NAMES))
     assert probabilities == sorted(probabilities, reverse=True)
     assert sum(probabilities) == pytest.approx(1.0)
+
+
+
+def test_confidence_at_the_threshold_is_not_low() -> None:
+    output = np.zeros(len(CLASS_NAMES))
+    output[0] = LOW_CONFIDENCE_THRESHOLD
+    output[1] = 1.0 - LOW_CONFIDENCE_THRESHOLD - 0.01
+    output[2] = 0.01
+    assert not summarize_prediction(output).low_confidence
+    output[0] -= 1e-6
+    output[2] += 1e-6
+    assert summarize_prediction(output).low_confidence
