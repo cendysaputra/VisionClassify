@@ -271,3 +271,12 @@ def test_main_compares_packs_on_the_same_image_embeddings(
     }
     # Both packs were scored from one pass over the images.
     assert session.batch_sizes == [1, 1, 1]
+
+
+def test_main_rejects_a_compare_entry_without_a_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        _run_main(tmp_path, monkeypatch, [], "--compare", "tanpa_nama.npz")
+    assert excinfo.value.code == 2
+    assert "--compare entry must be NAME=PATH" in capsys.readouterr().err
