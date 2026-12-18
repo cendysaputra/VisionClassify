@@ -328,3 +328,17 @@ def test_unexpected_umum_load_error_shows_a_retry_message(monkeypatch: pytest.Mo
         assert "loaded_model_kind" not in app.session_state
     finally:
         st.cache_resource.clear()
+
+
+def test_umum_mode_with_cached_weights_shows_the_uploader(monkeypatch: pytest.MonkeyPatch) -> None:
+    import general
+
+    monkeypatch.setattr(general, "vision_weights_cached", lambda: True)
+    app = _umum_app(monkeypatch, "sure")
+    try:
+        assert not app.exception
+        assert not app.error
+        assert app.file_uploader
+        assert app.session_state["loaded_model_kind"] == "Umum"
+    finally:
+        st.cache_resource.clear()
