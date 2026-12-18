@@ -75,3 +75,12 @@ def test_prompts_use_the_right_article() -> None:
             article, following = prompt.split(" ", 2)[:2]
             assert article in ("a", "an"), prompt
             assert article == _article(following), prompt
+
+
+
+def test_category_keys_and_titles_are_unique() -> None:
+    category_keys = [key for key, _title in CATEGORIES]
+    titles = [title for _key, title in CATEGORIES]
+    assert len(category_keys) == len(set(category_keys))
+    assert len(titles) == len(set(titles))
+    assert {label.category for label in LABELS} == set(category_keys)
