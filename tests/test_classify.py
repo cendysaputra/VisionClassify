@@ -429,3 +429,17 @@ def test_preview_leaves_the_original_untouched() -> None:
     assert preview.size == (100, 50)
     assert original.size == (1000, 500)
     assert preview is not original
+
+
+
+def test_center_square_is_centred_and_detached() -> None:
+    from classify import center_square
+
+    image = Image.new("RGB", (7, 4), (0, 0, 0))
+    image.putpixel((1, 0), (255, 0, 0))
+    square = center_square(image)
+    assert square.size == (4, 4)
+    # Margin (7 - 4) // 2 = 1, so column 1 of the image is column 0 of the square.
+    assert square.getpixel((0, 0)) == (255, 0, 0)
+    square.putpixel((0, 0), (0, 255, 0))
+    assert image.getpixel((1, 0)) == (255, 0, 0)
