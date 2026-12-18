@@ -475,3 +475,14 @@ def test_class_probabilities_accept_a_single_batch_row() -> None:
     np.testing.assert_array_equal(class_probabilities(flat), flat)
     with pytest.raises(ValueError):
         class_probabilities(np.vstack([flat, flat]))
+
+
+
+def test_horizontal_flip_returns_a_contiguous_copy() -> None:
+    batch = np.arange(2 * 3 * 2 * 4, dtype=np.float32).reshape(2, 3, 2, 4)
+    before = batch.copy()
+    flipped = horizontal_flip(batch)
+    assert flipped.flags["C_CONTIGUOUS"]
+    assert not np.shares_memory(flipped, batch)
+    flipped[...] = 0
+    np.testing.assert_array_equal(batch, before)
