@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import pickle
 import sys
 import tarfile
@@ -18,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import eval_cifar_test as evaluator  # noqa: E402
 
-from classify import CLASS_NAMES, preprocess  # noqa: E402
+from classify import CLASS_NAMES, TTA_POLICIES, TTA_POLICY, preprocess  # noqa: E402
 
 
 def test_confusion_counts_each_label_prediction_pair() -> None:
@@ -163,3 +164,153 @@ def test_archive_members_that_leave_the_data_folder_are_refused(
     with pytest.raises(tarfile.OutsideDestinationError):
         evaluator.ensure_test_batch(root)
     assert not (tmp_path / "lolos.txt").exists()
+
+
+def _run_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *extra: str,
+    wrong: int = 0,
+) -> Path:
+    """Run main() on fake data: 1000 images per class, `wrong` airplanes called cats."""
+    model = tmp_path / "model.onnx"
+    model.write_bytes(b"model palsu")
+    labels = np.repeat(np.arange(10, dtype=np.int64), 1000)
+    images = np.zeros((len(labels), 32, 32, 3), dtype=np.uint8)
+
+    def fake_predict(
+        backend: object, images_uint8: np.ndarray, batch_size: int, policies: tuple[str, ...]
+    ) -> dict[str, np.ndarray]:
+        assert len(images_uint8) == len(labels)
+        predicted = labels.copy()
+        predicted[:wrong] = 3
+        return {policy: predicted for policy in policies}
+
+    monkeypatch.setattr(evaluator, "ROOT", tmp_path)
+    monkeypatch.setattr(evaluator, "load_cifar_backend", lambda path: object())
+    monkeypatch.setattr(evaluator, "load_test", lambda root: (images, labels))
+    monkeypatch.setattr(evaluator, "predict", fake_predict)
+    monkeypatch.setattr(sys, "argv", ["eval_cifar_test.py", "--model", str(model), *extra])
+    evaluator.main()
+    return tmp_path / "results"
+
+
+def test_main_without_write_results_only_prints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, wrong=50)
+    out = capsys.readouterr().out
+    assert f"test {TTA_POLICY} (app): 9950/10000 = 0.9950" in out
+    assert f"  {CLASS_NAMES[0]}: 0.9500" in out
+    # A plain run must never touch the committed results.
+    assert not results.exists()
+
+
+def test_main_write_results_records_accuracy_and_confusion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results", wrong=50)
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["test_images"] == 10000
+    assert metrics["app_inference"] == TTA_POLICY
+    assert metrics["test_correct"] == {TTA_POLICY: 9950}
+    assert metrics["test_accuracy"] == {TTA_POLICY: 0.995}
+    assert metrics["per_class_test_accuracy"][CLASS_NAMES[0]] == 0.95
+    assert metrics["confusion_matrix"][0][3] == 50
+    assert metrics["confusion_matrix"][0][0] == 950
+    assert metrics["batch_size"] == 1
+
+
+def test_main_write_results_names_the_model_by_its_checksum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    model = tmp_path / "model.onnx"
+    digest = evaluator.sha256(model)
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["model_file"] == "model.onnx"
+    assert metrics["model_sha256"] == digest
+    assert metrics["model_bytes"] == model.stat().st_size
+    # Same "<sha256>  <name>" line sha256sum prints, so it can be checked with sha256sum -c.
+    assert (results / "model_sha256.txt").read_text(encoding="utf-8") == f"{digest}  model.onnx\n"
+
+
+def test_main_write_results_draws_the_confusion_matrix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results", wrong=50)
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    # The path is stored relative to the repository, as the README links it.
+    assert metrics["confusion_matrix_png"] == "results/confusion_matrix_tta.png"
+    png = tmp_path / metrics["confusion_matrix_png"]
+    with Image.open(png) as image:
+        assert image.format == "PNG"
+        # Ten 86-pixel cells plus the label margins.
+        assert image.size == (108 + 10 * 86 + 20, 78 + 10 * 86 + 36)
+
+
+def _write_train_run(tmp_path: Path, model_sha256: str) -> None:
+    provenance = tmp_path / "results" / "provenance"
+    provenance.mkdir(parents=True)
+    record = {
+        "script": "scripts/train_cifar10_dinov2.py",
+        "base_model": "facebook/dinov2-with-registers-base",
+        "model_architecture": "DINOv2-B/14 + linear head (ONNX)",
+        "model_sha256": model_sha256,
+        "test_set_used_for_training": False,
+        "test_set_used_for_selection": False,
+    }
+    (provenance / "train_run.json").write_text(json.dumps(record), encoding="utf-8")
+
+
+def test_main_takes_provenance_from_the_matching_train_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "model.onnx").write_bytes(b"model palsu")
+    _write_train_run(tmp_path, evaluator.sha256(tmp_path / "model.onnx"))
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["model_architecture"] == "DINOv2-B/14 + linear head (ONNX)"
+    assert metrics["source_model"] == (
+        "scripts/train_cifar10_dinov2.py (base: facebook/dinov2-with-registers-base)"
+    )
+    assert metrics["test_set_used_for_training"] is False
+    assert metrics["test_set_used_for_selection"] is False
+    assert metrics["provenance"] == "results/provenance/train_run.json"
+
+
+def test_main_ignores_a_train_run_for_another_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_train_run(tmp_path, "0" * 64)
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    # AGENTS.md rule 9: unknown is null, never a guessed false.
+    assert metrics["test_set_used_for_training"] is None
+    assert metrics["test_set_used_for_selection"] is None
+    assert metrics["provenance"] == "results/provenance/"
+    assert "train_cifar10_dinov2" not in metrics["source_model"]
+
+
+def test_main_scores_each_policy_once_and_reports_the_app_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other = next(policy for policy in TTA_POLICIES if policy != TTA_POLICY)
+    results = _run_main(
+        tmp_path, monkeypatch, "--write-results", "--policies", other, TTA_POLICY, other
+    )
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert list(metrics["test_correct"]) == [other, TTA_POLICY]
+    # The headline stays the policy the app uses, whatever order the flags came in.
+    assert metrics["app_inference"] == TTA_POLICY
+    assert metrics["app_views"] == len(TTA_POLICIES[TTA_POLICY])
+
+
+def test_committed_metrics_have_the_fields_the_eval_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    written = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    committed = json.loads((ROOT / "results" / "metrics.json").read_text(encoding="utf-8"))
+    # A field added to the script without a verify run would leave README and results apart.
+    assert set(committed) == set(written)
