@@ -195,3 +195,9 @@ def test_an_archive_that_writes_outside_the_data_folder_is_refused(
     with pytest.raises(tarfile.FilterError):
         train_cifar10.ensure_cifar10_train_batches(data)
     assert not (tmp_path / "outside.txt").exists()
+
+
+def test_load_train_refuses_a_short_training_set(tmp_path: Path) -> None:
+    _write_batches(tmp_path / "cifar-10-batches-py", per_batch=2)
+    with pytest.raises(RuntimeError, match="Unexpected train shape"):
+        train_cifar10.load_cifar10_train(tmp_path)
