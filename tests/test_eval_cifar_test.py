@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import eval_cifar_test as evaluator  # noqa: E402
 
-from classify import CLASS_NAMES, preprocess  # noqa: E402
+from classify import CLASS_NAMES, TTA_POLICY, preprocess  # noqa: E402
 
 
 def test_confusion_counts_each_label_prediction_pair() -> None:
@@ -163,3 +163,43 @@ def test_archive_members_that_leave_the_data_folder_are_refused(
     with pytest.raises(tarfile.OutsideDestinationError):
         evaluator.ensure_test_batch(root)
     assert not (tmp_path / "lolos.txt").exists()
+
+
+def _run_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *extra: str,
+    wrong: int = 0,
+) -> Path:
+    """Run main() on fake data: 1000 images per class, `wrong` airplanes called cats."""
+    model = tmp_path / "model.onnx"
+    model.write_bytes(b"model palsu")
+    labels = np.repeat(np.arange(10, dtype=np.int64), 1000)
+    images = np.zeros((len(labels), 32, 32, 3), dtype=np.uint8)
+
+    def fake_predict(
+        backend: object, images_uint8: np.ndarray, batch_size: int, policies: tuple[str, ...]
+    ) -> dict[str, np.ndarray]:
+        assert len(images_uint8) == len(labels)
+        predicted = labels.copy()
+        predicted[:wrong] = 3
+        return {policy: predicted for policy in policies}
+
+    monkeypatch.setattr(evaluator, "ROOT", tmp_path)
+    monkeypatch.setattr(evaluator, "load_cifar_backend", lambda path: object())
+    monkeypatch.setattr(evaluator, "load_test", lambda root: (images, labels))
+    monkeypatch.setattr(evaluator, "predict", fake_predict)
+    monkeypatch.setattr(sys, "argv", ["eval_cifar_test.py", "--model", str(model), *extra])
+    evaluator.main()
+    return tmp_path / "results"
+
+
+def test_main_without_write_results_only_prints(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, wrong=50)
+    out = capsys.readouterr().out
+    assert f"test {TTA_POLICY} (app): 9950/10000 = 0.9950" in out
+    assert f"  {CLASS_NAMES[0]}: 0.9500" in out
+    # A plain run must never touch the committed results.
+    assert not results.exists()
