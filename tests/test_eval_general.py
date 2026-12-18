@@ -219,3 +219,28 @@ def test_main_refuses_to_record_results_for_another_pack(
     # general_metrics.json describes the committed pack only.
     assert "--write-results only records the committed embedding pack" in capsys.readouterr().err
     assert not (tmp_path / "results").exists()
+
+
+def _save_pack(path: Path, rows: np.ndarray) -> Path:
+    pack = _pack(rows)
+    np.savez(
+        path,
+        embeddings=pack["embeddings"],
+        label_index=pack["label_index"],
+        null_embeddings=pack["null_embeddings"],
+        keys=np.array(KEYS),
+    )
+    return path
+
+
+def test_main_scores_the_pack_given_with_embeddings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # This pack swaps the house and apple prompts, so only the rock stays right.
+    rows = np.eye(len(LABELS), general.EMBED_DIM, dtype=np.float32)
+    rows[[_index("house"), _index("apple")]] = rows[[_index("apple"), _index("house")]]
+    other = _save_pack(tmp_path / "lain.npz", rows)
+    _run_main(tmp_path, monkeypatch, ["house", "rock", "apple"], "--embeddings", str(other))
+    out = capsys.readouterr().out
+    assert f"embeddings: {other}" in out
+    assert "256-way Top-1: 1/3 = 0.3333" in out
