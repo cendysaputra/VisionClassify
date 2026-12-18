@@ -156,3 +156,11 @@ def test_photos_are_turned_upright_like_in_the_app(tmp_path: Path, backend: _Bac
     image.save(path, format="JPEG", exif=exif)
     assert predict.main([str(path)]) == 0
     assert backend.sizes == [(30, 40)]
+
+
+
+def test_top_larger_than_the_ranking_lists_every_guess_once() -> None:
+    text = predict.format_prediction(Path("x.png"), _prediction(), top=10)
+    assert text.splitlines() == ["x.png: Kapal (91.00%)", "  2. Truk (6.00%)", "  3. Mobil (3.00%)"]
+    record = predict.prediction_record(Path("x.png"), _prediction(), top=10)
+    assert [item["label"] for item in record["top"]] == ["Kapal", "Truk", "Mobil"]
