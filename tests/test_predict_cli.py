@@ -164,3 +164,11 @@ def test_top_larger_than_the_ranking_lists_every_guess_once() -> None:
     assert text.splitlines() == ["x.png: Kapal (91.00%)", "  2. Truk (6.00%)", "  3. Mobil (3.00%)"]
     record = predict.prediction_record(Path("x.png"), _prediction(), top=10)
     assert [item["label"] for item in record["top"]] == ["Kapal", "Truk", "Mobil"]
+
+
+
+def test_json_probabilities_are_rounded_to_six_digits() -> None:
+    prediction = Prediction("Kapal", 0.123456789, False, (RankedClass("Kapal", 0.123456789),))
+    record = predict.prediction_record(Path("x.png"), prediction)
+    assert record["probability"] == 0.123457
+    assert record["top"] == [{"label": "Kapal", "probability": 0.123457}]
