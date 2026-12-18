@@ -48,3 +48,10 @@ def test_every_custom_prompt_set_names_a_label() -> None:
     assert set(SPECIAL_PROMPTS) <= keys
     for label in LABELS:
         assert label.prompts == SPECIAL_PROMPTS.get(label.key, ())
+
+
+
+def test_label_keys_are_unique() -> None:
+    keys = [label.key for label in LABELS]
+    assert len(keys) == len(set(keys))
+    assert all(key == key.strip() and key for key in keys)
