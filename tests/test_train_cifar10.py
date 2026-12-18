@@ -159,3 +159,20 @@ def test_a_missing_train_archive_is_downloaded_checked_and_extracted(
     assert sorted(path.name for path in folder.iterdir()) == list(train_cifar10.TRAIN_BATCH_FILES)
     # A verified archive stays, so a lost folder is extracted again without a download.
     assert (data / "cifar-10-python.tar.gz").read_bytes() == payload
+
+
+def test_a_kept_archive_is_extracted_again_without_downloading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = _make_archive(tmp_path)
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "cifar-10-python.tar.gz").write_bytes(payload)
+
+    def no_download(*args: object, **kwargs: object) -> Never:
+        raise AssertionError("must not download")
+
+    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", no_download)
+    monkeypatch.setattr(train_cifar10, "CIFAR10_MD5", hashlib.md5(payload).hexdigest())
+    folder = train_cifar10.ensure_cifar10_train_batches(data)
+    assert all((folder / name).is_file() for name in train_cifar10.TRAIN_BATCH_FILES)
