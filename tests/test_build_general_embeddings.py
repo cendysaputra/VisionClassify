@@ -238,3 +238,17 @@ def test_main_pads_and_truncates_to_the_clip_context(
         "length": builder.CONTEXT_LENGTH,
         "pad_id": builder.PAD_ID,
     }
+
+
+def test_main_prints_the_checksums_of_what_it_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output, _ = _run_main(tmp_path, monkeypatch, "--templates", "ensemble")
+    out = capsys.readouterr().out
+    text_model = hashlib.sha256(b"clip-vit-l14-text-int8.onnx").hexdigest()
+    tokenizer = hashlib.sha256(b"clip-vit-l14-tokenizer.json").hexdigest()
+    # The verify workflow log is the record of which text model built the pack.
+    assert f"text model sha256: {text_model}" in out
+    assert f"tokenizer sha256: {tokenizer}" in out
+    assert f"wrote {output}" in out
+    assert "templates=ensemble" in out
