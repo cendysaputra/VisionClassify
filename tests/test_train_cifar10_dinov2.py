@@ -193,3 +193,15 @@ def test_main_needs_a_command(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(SystemExit) as excinfo:
         trainer.main()
     assert excinfo.value.code == 2
+
+
+def test_base_model_constants_match_the_recorded_training_run() -> None:
+    import json
+
+    record = json.loads((ROOT / "results" / "provenance" / "train_run.json").read_text(encoding="utf-8"))
+    # AGENTS.md rule 9: the shipped model's provenance names the pinned base weights.
+    assert record["script"] == "scripts/train_cifar10_dinov2.py"
+    assert record["base_model"] == trainer.BASE_MODEL
+    assert record["base_model_revision"] == trainer.BASE_MODEL_REVISION
+    assert record["base_model_license"] == trainer.BASE_MODEL_LICENSE
+    assert record["pretraining_data"] == trainer.PRETRAINING_DATA
