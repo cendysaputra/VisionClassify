@@ -196,3 +196,15 @@ def test_main_write_results_records_the_scores(tmp_path: Path, monkeypatch: pyte
     # The weights it describes are the ones the app downloads and checks.
     assert metrics["model_sha256"] == general.VISION_SHA256
     assert metrics["model_bytes"] == general.VISION_BYTES
+
+
+def test_committed_general_metrics_have_the_fields_the_eval_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results, _ = _run_main(tmp_path, monkeypatch, ["house", "rock", "apple"], "--write-results")
+    written = json.loads((results / "general_metrics.json").read_text(encoding="utf-8"))
+    committed = json.loads((ROOT / "results" / "general_metrics.json").read_text(encoding="utf-8"))
+    assert set(committed) == set(written)
+    # Fixed baselines are copied from earlier verify runs, not recomputed.
+    assert committed["baseline_vit_b16"] == written["baseline_vit_b16"]
+    assert committed["baseline_vit_b32"] == written["baseline_vit_b32"]
