@@ -124,3 +124,11 @@ def test_load_all_shards_puts_rows_back_in_image_order(tmp_path: Path) -> None:
     assert flip_features is not None
     assert flip_features[:3, 0].tolist() == [0.0, -1.0, -2.0]
     assert labels[:12].tolist() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]
+
+
+def test_load_all_shards_drops_flips_when_a_shard_has_none(tmp_path: Path) -> None:
+    _write_shards(tmp_path, [(0, 30000)])
+    _write_shards(tmp_path / "tanpa_flip", [(30000, 50000)], flip=False)
+    _, flip_features, _ = trainer._load_all_shards(tmp_path)
+    # Half the flips would misalign features and labels, so none are used.
+    assert flip_features is None
