@@ -205,3 +205,9 @@ def test_base_model_constants_match_the_recorded_training_run() -> None:
     assert record["base_model_revision"] == trainer.BASE_MODEL_REVISION
     assert record["base_model_license"] == trainer.BASE_MODEL_LICENSE
     assert record["pretraining_data"] == trainer.PRETRAINING_DATA
+
+
+def test_model_size_cap_stays_under_the_repository_limit() -> None:
+    # AGENTS.md rule 14: no file over 100 MB and no Git LFS.
+    assert trainer.MAX_MODEL_BYTES < 100_000_000
+    assert (ROOT / "model_vit_cifar10.onnx").stat().st_size <= trainer.MAX_MODEL_BYTES
