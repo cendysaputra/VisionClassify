@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
-from general_labels import CATEGORIES, LABELS, NULL_PROMPTS, labels_by_category, prompt_texts
+from general_labels import (
+    CATEGORIES,
+    LABELS,
+    NULL_PROMPTS,
+    SPECIAL_PROMPTS,
+    labels_by_category,
+    prompt_texts,
+)
 
 
 def test_every_label_appears_once_under_its_category() -> None:
@@ -33,3 +40,11 @@ def test_prompts_are_sentences_and_differ_from_null_prompts() -> None:
     # A label prompt equal to a null prompt would make every match look unsure.
     assert not set(every_prompt) & set(NULL_PROMPTS)
     assert len(set(NULL_PROMPTS)) == len(NULL_PROMPTS)
+
+
+
+def test_every_custom_prompt_set_names_a_label() -> None:
+    keys = {label.key for label in LABELS}
+    assert set(SPECIAL_PROMPTS) <= keys
+    for label in LABELS:
+        assert label.prompts == SPECIAL_PROMPTS.get(label.key, ())
