@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pickle
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import eval_general as evaluator  # noqa: E402
 
+import general  # noqa: E402
 from general_labels import LABELS  # noqa: E402
 
 KEYS = [label.key for label in LABELS]
@@ -112,3 +114,180 @@ def test_ensure_cifar100_reuses_an_extracted_copy(tmp_path: Path, monkeypatch: p
 
 def _no_download(*args: object, **kwargs: object) -> Never:
     raise AssertionError("must not download")
+
+
+class _Input:
+    name = "pixel_values"
+
+
+class _QueueSession:
+    """Returns the next queued image embedding for each image in the batch."""
+
+    def __init__(self, embeds: np.ndarray) -> None:
+        self._embeds = list(embeds)
+        self.batch_sizes: list[int] = []
+
+    def get_inputs(self) -> list[_Input]:
+        return [_Input()]
+
+    def get_outputs(self) -> list[_Input]:
+        return []
+
+    def run(self, output_names: list[str] | None, input_feed: dict[str, np.ndarray]) -> list[np.ndarray]:
+        batch = input_feed["pixel_values"]
+        self.batch_sizes.append(len(batch))
+        return [np.stack([self._embeds.pop(0) for _ in range(len(batch))])]
+
+
+def _pack(rows: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """One prompt per label; row i points along axis i of the 768-d space."""
+    count = len(LABELS)
+    if rows is None:
+        rows = np.eye(count, general.EMBED_DIM, dtype=np.float32)
+    return {
+        "embeddings": rows,
+        "label_index": np.arange(count, dtype=np.int32),
+        "null_embeddings": np.zeros((len(general.NULL_PROMPTS), general.EMBED_DIM), np.float32),
+    }
+
+
+def _run_main(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    picks: list[str],
+    *extra: str,
+) -> tuple[Path, _QueueSession]:
+    """Three images (house, rock, apple); the model's embedding for each points at `picks`."""
+    targets = np.array([_index("house"), _index("rock"), _index("apple")], dtype=np.int64)
+    images = np.zeros((len(targets), 32, 32, 3), dtype=np.uint8)
+    embeds = np.zeros((len(picks), general.EMBED_DIM), dtype=np.float32)
+    embeds[np.arange(len(picks)), [_index(key) for key in picks]] = 1.0
+    session = _QueueSession(embeds)
+    subset = sorted(targets.tolist())
+    monkeypatch.setattr(evaluator, "ROOT", tmp_path)
+    monkeypatch.setattr(evaluator, "load_overlapping_test", lambda root, per_class: (images, targets, subset))
+    monkeypatch.setattr(evaluator.general, "load_backend", lambda: general.GeneralBackend(session, _pack()))
+    monkeypatch.setattr(sys, "argv", ["eval_general.py", *extra])
+    evaluator.main()
+    return tmp_path / "results", session
+
+
+def test_main_prints_the_three_scores_without_writing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results, session = _run_main(tmp_path, monkeypatch, ["house", "rock", "cat"])
+    out = capsys.readouterr().out
+    assert "51-way Top-1 : 2/3 = 0.6667" in out
+    assert "256-way Top-1: 2/3 = 0.6667" in out
+    # One image per ONNX call, as the app runs it.
+    assert session.batch_sizes == [1, 1, 1]
+    assert not results.exists()
+
+
+def test_main_write_results_records_the_scores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    results, _ = _run_main(tmp_path, monkeypatch, ["house", "rock", "cat"], "--write-results")
+    metrics = json.loads((results / "general_metrics.json").read_text(encoding="utf-8"))
+    assert metrics["images_evaluated"] == 3
+    assert metrics["classes"] == 3
+    assert metrics["total_labels"] == len(LABELS)
+    assert metrics["subset_51_top1_accuracy"] == 0.6667
+    assert metrics["all_256_top1_accuracy"] == 0.6667
+    assert metrics["per_category_256_top1"] == {"Buildings": 1.0, "Food": 0.0, "Nature": 1.0}
+    # The weights it describes are the ones the app downloads and checks.
+    assert metrics["model_sha256"] == general.VISION_SHA256
+    assert metrics["model_bytes"] == general.VISION_BYTES
+
+
+def test_committed_general_metrics_have_the_fields_the_eval_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results, _ = _run_main(tmp_path, monkeypatch, ["house", "rock", "apple"], "--write-results")
+    written = json.loads((results / "general_metrics.json").read_text(encoding="utf-8"))
+    committed = json.loads((ROOT / "results" / "general_metrics.json").read_text(encoding="utf-8"))
+    assert set(committed) == set(written)
+    # Fixed baselines are copied from earlier verify runs, not recomputed.
+    assert committed["baseline_vit_b16"] == written["baseline_vit_b16"]
+    assert committed["baseline_vit_b32"] == written["baseline_vit_b32"]
+
+
+def test_main_refuses_to_record_results_for_another_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        _run_main(tmp_path, monkeypatch, [], "--embeddings", "lain.npz", "--write-results")
+    assert excinfo.value.code == 2
+    # general_metrics.json describes the committed pack only.
+    assert "--write-results only records the committed embedding pack" in capsys.readouterr().err
+    assert not (tmp_path / "results").exists()
+
+
+def _save_pack(path: Path, rows: np.ndarray) -> Path:
+    pack = _pack(rows)
+    np.savez(
+        path,
+        embeddings=pack["embeddings"],
+        label_index=pack["label_index"],
+        null_embeddings=pack["null_embeddings"],
+        keys=np.array(KEYS),
+    )
+    return path
+
+
+def test_main_scores_the_pack_given_with_embeddings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # This pack swaps the house and apple prompts, so only the rock stays right.
+    rows = np.eye(len(LABELS), general.EMBED_DIM, dtype=np.float32)
+    rows[[_index("house"), _index("apple")]] = rows[[_index("apple"), _index("house")]]
+    other = _save_pack(tmp_path / "lain.npz", rows)
+    _run_main(tmp_path, monkeypatch, ["house", "rock", "apple"], "--embeddings", str(other))
+    out = capsys.readouterr().out
+    assert f"embeddings: {other}" in out
+    assert "256-way Top-1: 1/3 = 0.3333" in out
+
+
+def test_main_compares_packs_on_the_same_image_embeddings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = np.eye(len(LABELS), general.EMBED_DIM, dtype=np.float32)
+    rows[[_index("house"), _index("apple")]] = rows[[_index("apple"), _index("house")]]
+    swapped = _save_pack(tmp_path / "tukar.npz", rows)
+    out = tmp_path / "banding" / "comparison.json"
+    _, session = _run_main(
+        tmp_path,
+        monkeypatch,
+        ["house", "rock", "apple"],
+        "--compare",
+        f"tukar={swapped}",
+        "--comparison-out",
+        str(out),
+    )
+    comparison = json.loads(out.read_text(encoding="utf-8"))
+    assert comparison == {
+        "images": 3,
+        "batch_size": 1,
+        # The swapped images tie with 254 other labels at 0, so they miss the top 5 too.
+        "tukar": {"top1_256": 1, "top5_256": 1, "top1_51": 1},
+    }
+    # Both packs were scored from one pass over the images.
+    assert session.batch_sizes == [1, 1, 1]
+
+
+def test_main_rejects_a_compare_entry_without_a_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        _run_main(tmp_path, monkeypatch, [], "--compare", "tanpa_nama.npz")
+    assert excinfo.value.code == 2
+    assert "--compare entry must be NAME=PATH" in capsys.readouterr().err
+
+
+def test_main_batches_images_when_asked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    results, session = _run_main(
+        tmp_path, monkeypatch, ["house", "rock", "apple"], "--batch-size", "2", "--write-results"
+    )
+    assert session.batch_sizes == [2, 1]
+    metrics = json.loads((results / "general_metrics.json").read_text(encoding="utf-8"))
+    # The batch size is recorded because the INT8 model's output depends on it.
+    assert metrics["batch_size"] == 2
+    assert metrics["all_256_top1_accuracy"] == 1.0
