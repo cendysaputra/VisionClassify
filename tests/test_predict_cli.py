@@ -145,3 +145,14 @@ def test_empty_folder_fails_before_loading_a_model(
         predict.main([str(tmp_path)])
     assert exit_info.value.code == 2
     assert "tidak ada berkas" in capsys.readouterr().err
+
+
+
+def test_photos_are_turned_upright_like_in_the_app(tmp_path: Path, backend: _Backend) -> None:
+    image = Image.new("RGB", (40, 30), (20, 40, 60))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation: rotate 90 degrees clockwise to view.
+    path = tmp_path / "miring.jpg"
+    image.save(path, format="JPEG", exif=exif)
+    assert predict.main([str(path)]) == 0
+    assert backend.sizes == [(30, 40)]
