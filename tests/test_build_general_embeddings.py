@@ -261,3 +261,13 @@ def test_main_refuses_a_text_model_of_the_wrong_width(
     with pytest.raises(SystemExit, match="Unexpected embedding size 512"):
         _run_main(tmp_path, monkeypatch, dim=512)
     assert not (tmp_path / "data" / "pack.npz").exists()
+
+
+def test_committed_pack_rows_follow_the_current_prompts() -> None:
+    with np.load(ROOT / "data" / "general_label_embeddings.npz") as data:
+        label_index = data["label_index"].tolist()
+    expected = [
+        index for index, label in enumerate(LABELS) for _ in builder.row_sentences(label, "single")
+    ]
+    # A prompt added to general_labels.py without a verify run leaves the pack behind.
+    assert label_index == expected
