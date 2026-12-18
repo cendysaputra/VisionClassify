@@ -93,3 +93,11 @@ def test_label_by_id_finds_every_label() -> None:
         assert label_by_id(label.name_id) is label
     assert label_by_id("Bukan label") is None
     assert label_by_id("") is None
+
+
+
+def test_labels_without_custom_prompts_get_one_default_prompt() -> None:
+    plain = [label for label in LABELS if label.key not in SPECIAL_PROMPTS]
+    assert plain
+    for label in plain:
+        assert prompt_texts(label) == (f"a photo of {_article(label.name_en)} {label.name_en}.",)
