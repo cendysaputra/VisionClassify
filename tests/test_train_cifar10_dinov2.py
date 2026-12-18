@@ -68,3 +68,14 @@ def test_preprocess_batch_flip_mirrors_the_image_before_resizing() -> None:
         mirrored = Image.fromarray(raw[i]).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         # The flip view must be what the app would see for a mirrored photo.
         np.testing.assert_array_equal(flipped[i : i + 1], preprocess(mirrored))
+
+
+def test_shard_slice_spreads_the_remainder_over_the_first_shards() -> None:
+    sizes = [end - start for start, end in (trainer.shard_slice(10, i, 4) for i in range(4))]
+    # 10 images over 4 runners: no runner does more than one extra image.
+    assert sizes == [3, 3, 2, 2]
+
+
+def test_shard_slice_allows_more_shards_than_images() -> None:
+    slices = [trainer.shard_slice(2, i, 3) for i in range(3)]
+    assert slices == [(0, 1), (1, 2), (2, 2)]
