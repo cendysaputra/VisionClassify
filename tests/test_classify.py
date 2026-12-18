@@ -420,3 +420,12 @@ def test_cifar_backend_runs_one_prediction_at_a_time() -> None:
         thread.join()
     assert len(session.batches) == 4
     assert session.most_active == 1
+
+
+
+def test_preview_leaves_the_original_untouched() -> None:
+    original = Image.new("RGB", (1000, 500), (40, 50, 60))
+    preview = preview_image(original, max_side=100)
+    assert preview.size == (100, 50)
+    assert original.size == (1000, 500)
+    assert preview is not original
