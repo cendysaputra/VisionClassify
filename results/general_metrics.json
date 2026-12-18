@@ -9,28 +9,28 @@
   "provenance": "results/provenance/general_model.json",
   "model_sha256": "9a658de8944a2001719beabf6c5030cfe7b3dc80e85983f69fc648d6b4d7ec0f",
   "model_bytes": 307001500,
-  "subset_51_top1_accuracy": 0.8667,
-  "all_256_top1_accuracy": 0.7288,
-  "all_256_top5_accuracy": 0.9144,
+  "subset_51_top1_accuracy": 0.8647,
+  "all_256_top1_accuracy": 0.7268,
+  "all_256_top5_accuracy": 0.9131,
   "per_category_256_top1": {
-    "Animals": 0.8015,
-    "Buildings": 0.6083,
+    "Animals": 0.797,
+    "Buildings": 0.5917,
     "Food": 0.6833,
-    "Nature": 0.5667,
-    "Objects": 0.6576,
-    "People": 0.6889,
-    "Places": 0.7,
-    "Vehicles": 0.8067
+    "Nature": 0.5889,
+    "Objects": 0.6667,
+    "People": 0.7,
+    "Places": 0.6667,
+    "Vehicles": 0.7867
   },
   "per_category_256_top5": {
-    "Animals": 0.9136,
-    "Buildings": 0.8833,
+    "Animals": 0.9167,
+    "Buildings": 0.8917,
     "Food": 0.9667,
-    "Nature": 0.8111,
-    "Objects": 0.9061,
+    "Nature": 0.8222,
+    "Objects": 0.8848,
     "People": 0.9667,
     "Places": 0.9333,
-    "Vehicles": 0.9667
+    "Vehicles": 0.9733
   },
   "baseline_vit_b16": {
     "model_architecture": "CLIP ViT-B/16 (INT8 ONNX)",
