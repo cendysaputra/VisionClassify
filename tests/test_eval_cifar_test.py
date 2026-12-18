@@ -219,3 +219,17 @@ def test_main_write_results_records_accuracy_and_confusion(
     assert metrics["confusion_matrix"][0][3] == 50
     assert metrics["confusion_matrix"][0][0] == 950
     assert metrics["batch_size"] == 1
+
+
+def test_main_write_results_names_the_model_by_its_checksum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    model = tmp_path / "model.onnx"
+    digest = evaluator.sha256(model)
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["model_file"] == "model.onnx"
+    assert metrics["model_sha256"] == digest
+    assert metrics["model_bytes"] == model.stat().st_size
+    # Same "<sha256>  <name>" line sha256sum prints, so it can be checked with sha256sum -c.
+    assert (results / "model_sha256.txt").read_text(encoding="utf-8") == f"{digest}  model.onnx\n"
