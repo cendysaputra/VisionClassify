@@ -211,3 +211,18 @@ def test_main_writes_a_pack_the_app_accepts(tmp_path: Path, monkeypatch: pytest.
     assert pack["embeddings"].shape[1] == general.EMBED_DIM
     assert pack["null_embeddings"].shape == (len(general.NULL_PROMPTS), general.EMBED_DIM)
     np.testing.assert_allclose(np.linalg.norm(pack["embeddings"], axis=1), 1.0, rtol=1e-5)
+
+
+@pytest.mark.parametrize("templates", ["single", "ensemble"])
+def test_main_maps_every_row_to_its_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, templates: str
+) -> None:
+    output, _ = _run_main(tmp_path, monkeypatch, "--templates", templates)
+    with np.load(output) as data:
+        label_index = data["label_index"].tolist()
+        keys = data["keys"].tolist()
+    expected = [
+        index for index, label in enumerate(LABELS) for _ in builder.row_sentences(label, templates)
+    ]
+    assert label_index == expected
+    assert keys == [label.key for label in LABELS]
