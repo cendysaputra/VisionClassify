@@ -215,3 +215,10 @@ def test_stratified_split_rejects_a_class_with_too_few_images() -> None:
     labels = np.array([0] * 20 + [1] * 2, dtype=np.int64)
     with pytest.raises(ValueError, match="too few samples"):
         train_cifar10.stratified_split_indices(labels, val_size=4)
+
+
+def test_stratified_split_is_balanced_on_uneven_classes() -> None:
+    labels = np.array([0] * 30 + [1] * 12 + [2] * 50, dtype=np.int64)
+    train_idx, val_idx = train_cifar10.stratified_split_indices(labels, val_size=15, seed=7)
+    assert np.bincount(labels[val_idx]).tolist() == [5, 5, 5]
+    assert np.bincount(labels[train_idx]).tolist() == [25, 7, 45]
