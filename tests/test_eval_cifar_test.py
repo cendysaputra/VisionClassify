@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import pickle
 import sys
 import tarfile
@@ -203,3 +204,18 @@ def test_main_without_write_results_only_prints(
     assert f"  {CLASS_NAMES[0]}: 0.9500" in out
     # A plain run must never touch the committed results.
     assert not results.exists()
+
+
+def test_main_write_results_records_accuracy_and_confusion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    results = _run_main(tmp_path, monkeypatch, "--write-results", wrong=50)
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    assert metrics["test_images"] == 10000
+    assert metrics["app_inference"] == TTA_POLICY
+    assert metrics["test_correct"] == {TTA_POLICY: 9950}
+    assert metrics["test_accuracy"] == {TTA_POLICY: 0.995}
+    assert metrics["per_class_test_accuracy"][CLASS_NAMES[0]] == 0.95
+    assert metrics["confusion_matrix"][0][3] == 50
+    assert metrics["confusion_matrix"][0][0] == 950
+    assert metrics["batch_size"] == 1
