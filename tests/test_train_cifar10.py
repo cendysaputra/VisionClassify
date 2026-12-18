@@ -222,3 +222,11 @@ def test_stratified_split_is_balanced_on_uneven_classes() -> None:
     train_idx, val_idx = train_cifar10.stratified_split_indices(labels, val_size=15, seed=7)
     assert np.bincount(labels[val_idx]).tolist() == [5, 5, 5]
     assert np.bincount(labels[train_idx]).tolist() == [25, 7, 45]
+
+
+def test_stratified_split_depends_on_the_seed() -> None:
+    labels = np.repeat(np.arange(10, dtype=np.int64), 50)
+    _, val_a = train_cifar10.stratified_split_indices(labels, val_size=100, seed=1)
+    _, val_b = train_cifar10.stratified_split_indices(labels, val_size=100, seed=2)
+    assert not np.array_equal(val_a, val_b)
+    assert np.bincount(labels[val_b]).tolist() == [10] * 10
