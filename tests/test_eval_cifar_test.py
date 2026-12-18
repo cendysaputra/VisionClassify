@@ -277,3 +277,16 @@ def test_main_takes_provenance_from_the_matching_train_run(
     assert metrics["test_set_used_for_training"] is False
     assert metrics["test_set_used_for_selection"] is False
     assert metrics["provenance"] == "results/provenance/train_run.json"
+
+
+def test_main_ignores_a_train_run_for_another_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_train_run(tmp_path, "0" * 64)
+    results = _run_main(tmp_path, monkeypatch, "--write-results")
+    metrics = json.loads((results / "metrics.json").read_text(encoding="utf-8"))
+    # AGENTS.md rule 9: unknown is null, never a guessed false.
+    assert metrics["test_set_used_for_training"] is None
+    assert metrics["test_set_used_for_selection"] is None
+    assert metrics["provenance"] == "results/provenance/"
+    assert "train_cifar10_dinov2" not in metrics["source_model"]
