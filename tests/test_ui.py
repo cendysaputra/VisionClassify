@@ -71,3 +71,13 @@ def test_result_card_escapes_the_label_and_english_name() -> None:
     assert "<img" not in html and "<b>" not in html
     assert '<div class="hasil-kelas">&lt;img src=x&gt;</div>' in html
     assert '<div class="hasil-en">&quot;rock&quot; &amp; &lt;b&gt;</div>' in html
+
+
+
+def test_ranking_html_escapes_the_heading_and_handles_no_entries() -> None:
+    from ui import ranking_html
+
+    html = ranking_html("Top <5>", [])
+    assert ">Top &lt;5&gt;</div>" in html
+    assert 'role="progressbar"' not in html
+    assert html.count("<div") == html.count("</div>")
