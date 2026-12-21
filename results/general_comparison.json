@@ -2,18 +2,18 @@
   "images": 1530,
   "batch_size": 1,
   "previous_committed_pack": {
-    "top1_256": 1115,
-    "top5_256": 1399,
-    "top1_51": 1326
+    "top1_256": 1113,
+    "top5_256": 1394,
+    "top1_51": 1324
   },
   "built_single_templates": {
-    "top1_256": 1115,
-    "top5_256": 1399,
-    "top1_51": 1326
+    "top1_256": 1112,
+    "top5_256": 1397,
+    "top1_51": 1323
   },
   "built_ensemble_templates": {
-    "top1_256": 1103,
-    "top5_256": 1392,
-    "top1_51": 1323
+    "top1_256": 1104,
+    "top5_256": 1382,
+    "top1_51": 1324
   }
 }
