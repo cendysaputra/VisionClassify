@@ -102,6 +102,25 @@ def _to_8bit(image: Image.Image) -> Image.Image:
     return grey
 
 
+def _reduced(image: Image.Image) -> Image.Image:
+    """Shrink a large decoded PNG/WEBP by a whole factor before any copy is made.
+
+    PNG and WEBP have no draft mode, so a 40 MP file is decoded at full size (about 160 MB
+    for RGBA). Copying that full-size image again in _to_8bit doubled the peak, which a few
+    uploads at once could push past Streamlit Cloud's 1 GB. reduce() returns a small image
+    straight from the decoded one.
+    """
+    factor = max(image.size) // DECODE_MAX_SIDE
+    if factor < 2 or image.mode not in ("L", "LA", "RGB", "RGBA", "RGBX", "CMYK", "I", "F"):
+        return image
+    try:
+        small = image.reduce(factor)
+    except ValueError:
+        return image
+    small.info = dict(image.info)
+    return small
+
+
 def load_image(source: bytes | bytearray | IO[bytes]) -> Image.Image:
     """Decode RGB image."""
     if isinstance(source, (bytes, bytearray)):
@@ -125,7 +144,7 @@ def load_image(source: bytes | bytearray | IO[bytes]) -> Image.Image:
             # General model loaded. JPEG can decode at 1/2 to 1/8 scale directly.
             opened.draft("RGB", (DECODE_MAX_SIDE, DECODE_MAX_SIDE))
             opened.load()
-            image = _to_8bit(opened)
+            image = _to_8bit(_reduced(opened))
             image.thumbnail((DECODE_MAX_SIDE, DECODE_MAX_SIDE), Image.Resampling.BICUBIC)
             ImageOps.exif_transpose(image, in_place=True)
             image = image.convert("RGB")

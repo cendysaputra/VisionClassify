@@ -509,3 +509,33 @@ def test_cifar_backend_uses_the_model_tensor_names() -> None:
     session = _RenamedSession()
     CifarBackend(session).predict(Image.new("RGB", (32, 32)))
     assert session.calls == [(["output"], ["input"])]
+
+
+def test_load_image_never_copies_a_large_png_at_full_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    import classify
+
+    copied: list[tuple[int, int]] = []
+    real = classify._to_8bit
+
+    def recording(image: Image.Image) -> Image.Image:
+        copied.append(image.size)
+        return real(image)
+
+    monkeypatch.setattr(classify, "_to_8bit", recording)
+    buffer = io.BytesIO()
+    Image.new("RGBA", (4100, 3000), (10, 20, 30, 255)).save(buffer, format="PNG")
+    loaded = classify.load_image(buffer.getvalue())
+    assert max(copied[0]) < 4100 // 2 + 1
+    assert max(loaded.size) <= classify.DECODE_MAX_SIDE
+    assert loaded.mode == "RGB"
+
+
+def test_load_image_keeps_the_exif_rotation_of_a_reduced_png() -> None:
+    import classify
+
+    exif = Image.Exif()
+    exif[0x0112] = 6  # rotate 90° clockwise when shown
+    buffer = io.BytesIO()
+    Image.new("RGB", (4000, 2000), (200, 10, 10)).save(buffer, format="PNG", exif=exif)
+    loaded = classify.load_image(buffer.getvalue())
+    assert loaded.height > loaded.width
