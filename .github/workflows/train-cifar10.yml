@@ -160,6 +160,17 @@ jobs:
             --output model_vit_cifar10.onnx \
             --provenance-out results/provenance/train_run.json
 
+      - name: Check the model fits GitHub's file limit
+        # GitHub refuses files over 100 MB and the repository uses no Git LFS (AGENTS.md rule 14).
+        # The shipped model is 98.9 MB; fail here with a clear message instead of at git push.
+        run: |
+          size=$(stat -c %s model_vit_cifar10.onnx)
+          echo "model_vit_cifar10.onnx is $size bytes"
+          if [ "$size" -ge 99000000 ]; then
+            echo "::error::model_vit_cifar10.onnx is $size bytes, too close to GitHub's 100 MB limit. Use quant_bits 4 or a smaller head."
+            exit 1
+          fi
+
       - name: Run pytest with newly trained model
         run: pytest
 
