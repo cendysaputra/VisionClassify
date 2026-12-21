@@ -11,14 +11,17 @@ asks for a private way to send it, and the maintainer will reply there.
 - **Uploads** are decoded with Pillow, and only as JPEG, PNG or WEBP, whatever the file name
   says. `classify.load_image` reads the size from the header and refuses images above
   `MAX_IMAGE_PIXELS` (40 million) before decoding, then shrinks every image to at most
-  1024 px before any model sees it. Streamlit
+  1024 px before any model sees it. JPEG is decoded at reduced scale directly; a large PNG or
+  WEBP is reduced right after decoding, before any further copy is made. Streamlit
   caps uploads at 5 MB (`.streamlit/config.toml`).
 - **The CIFAR 10 model** ships in the repository. Its SHA-256 is recorded in
   `results/model_sha256.txt`, and the Verify model accuracy workflow fails when it changes
   without new results.
 - **The CLIP model** for General mode is downloaded from Hugging Face at a pinned revision. The
   app checks its SHA-256 (`general.VISION_SHA256`) before loading it and deletes a partial or
-  mismatched download.
+  mismatched download. After a file passes, its size and modification time are written next to
+  it (`*.verified`), so the same file is not hashed again on every reload; a file that changed
+  in any way is hashed again.
 - **Datasets** used by the training and evaluation scripts (CIFAR-10, CIFAR-100) are checked
   against their published MD5 and extracted with tarfile's `data` filter, which refuses
   entries that would land outside the data folder. The CLIP text model and tokenizer used to

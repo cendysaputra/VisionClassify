@@ -55,15 +55,17 @@ jobs:
             tar xzf data/cifar-10-python.tar.gz -C data
           else
             # cs.toronto.edu stalled for over 30 minutes in two runs. Fall back to the
-            # Hugging Face copy of the test split, pinned to the revision resolved now
-            # and printed, and rebuild test_batch in the original pickle layout.
+            # Hugging Face copy of the test split and rebuild test_batch in the original
+            # pickle layout. Revision and SHA-256 are the ones every earlier fallback run
+            # resolved and printed; a changed dataset now fails here instead of silently
+            # producing a different GIF.
             rm -f data/cifar-10-python.tar.gz
             pip install pyarrow==22.0.0
-            rev=$(curl -fsSL https://huggingface.co/api/datasets/uoft-cs/cifar10 | python -c "import json,sys;print(json.load(sys.stdin)['sha'])")
+            rev=0b2714987fa478483af9968de7c934580d0bb9a2
             echo "uoft-cs/cifar10 revision $rev"
             curl -fsSL -o data/cifar10-test.parquet \
               "https://huggingface.co/datasets/uoft-cs/cifar10/resolve/$rev/plain_text/test-00000-of-00001.parquet"
-            sha256sum data/cifar10-test.parquet
+            echo "841389e6f2d64f28bf17310e430aebac20ec3ba611a3c5e231dc93c645ce84de  data/cifar10-test.parquet" | sha256sum -c
             python - <<'PY'
           import io, os, pickle
           import numpy as np

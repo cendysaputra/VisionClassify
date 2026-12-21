@@ -276,6 +276,35 @@ def test_ensure_vision_model_reuses_a_verified_cache(tmp_path: Path, monkeypatch
     assert general.ensure_vision_model() == tmp_path / general.VISION_FILENAME
 
 
+def test_ensure_vision_model_hashes_a_verified_file_only_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_weights(monkeypatch, tmp_path)
+    (tmp_path / general.VISION_FILENAME).write_bytes(b"weights")
+    hashed: list[Path] = []
+    real = general._file_sha256
+
+    def counting(path: Path) -> str:
+        hashed.append(path)
+        return real(path)
+
+    monkeypatch.setattr(general, "_file_sha256", counting)
+    general.ensure_vision_model()
+    general.ensure_vision_model()
+    assert len(hashed) == 1
+
+
+def test_ensure_vision_model_hashes_again_when_the_file_changed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _fake_weights(monkeypatch, tmp_path)
+    path = tmp_path / general.VISION_FILENAME
+    path.write_bytes(b"weights")
+    general.ensure_vision_model()
+    path.write_bytes(b"corrupt")
+    monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))
+    assert general.ensure_vision_model().read_bytes() == b"weights"
+
+
 def test_ensure_vision_model_moves_a_good_download_into_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_weights(monkeypatch, tmp_path)
     monkeypatch.setattr(general, "_download", lambda url, dest: dest.write_bytes(b"weights"))

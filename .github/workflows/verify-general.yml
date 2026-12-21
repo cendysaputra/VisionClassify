@@ -39,7 +39,8 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install onnxruntime==1.23.2 numpy==2.4.6 pillow==13.0.0 tokenizers pytest==9.2.0
+        # tokenizers: the version the last passing run used
+        run: pip install onnxruntime==1.23.2 numpy==2.4.6 pillow==13.0.0 tokenizers==0.23.3 pytest==9.2.0
 
       - name: Download CIFAR-100
         run: |
