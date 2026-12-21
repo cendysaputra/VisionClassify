@@ -167,6 +167,24 @@ def test_switching_back_to_cifar_releases_the_general_model(monkeypatch: pytest.
         st.cache_resource.clear()
 
 
+def test_a_model_nobody_uses_any_more_is_released(monkeypatch: pytest.MonkeyPatch) -> None:
+    import model_usage
+
+    monkeypatch.setattr(model_usage, "IDLE_SECONDS", 0.0)
+    app = _umum_app(monkeypatch, "sure")
+    try:
+        app.segmented_control[0].set_value("CIFAR-10")
+        app.run()
+        app.segmented_control[0].set_value("Umum")
+        app.run()
+
+        assert not app.exception
+        assert app.session_state["loaded_model_kind"] == "Umum"
+        assert app.file_uploader
+    finally:
+        st.cache_resource.clear()
+
+
 def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch: pytest.MonkeyPatch) -> None:
     import classify
 

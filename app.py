@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from html import escape
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -19,6 +20,7 @@ from classify import (
     model_path,
     preview_image,
 )
+from model_usage import ModelUsage
 from ui import cifar_unsure_html, general_unsure_html, ranking_html, result_card_html
 
 if TYPE_CHECKING:
@@ -101,16 +103,27 @@ def selected_mode() -> str:
     return str(raw)
 
 
+@st.cache_resource
+def model_usage() -> ModelUsage:
+    """One usage record for the whole server, like the cached models themselves."""
+    return ModelUsage()
+
+
 def release_other_model(active: str) -> None:
-    """Release inactive model."""
-    previous = st.session_state.get("loaded_model_kind")
-    if previous == active:
-        return
-    if previous == MODE_CIFAR:
+    """Release a model only when no visitor has used it for a while.
+
+    The cached models are shared by every visitor. Releasing one because this visitor switched
+    mode used to unload it for everyone else, who then waited for it to load again.
+    """
+    usage = model_usage()
+    now = time.monotonic()
+    usage.mark(active, now)
+    stale = usage.idle(active, now)
+    if MODE_CIFAR in stale:
         get_model.clear()
-    elif previous == MODE_UMUM:
+    if MODE_UMUM in stale:
         get_general_backend.clear()
-    if previous is not None:
+    if stale:
         import gc
 
         gc.collect()
