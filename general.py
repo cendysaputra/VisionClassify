@@ -98,11 +98,42 @@ def _download(url: str, dest: Path, max_bytes: int = VISION_BYTES) -> None:
         ) from exc
 
 
+def _marker(path: Path) -> Path:
+    return path.with_name(f"{path.name}.verified")
+
+
+def _stamp(path: Path) -> str:
+    info = path.stat()
+    return f"{info.st_size} {info.st_mtime_ns} {VISION_SHA256}"
+
+
+def _recently_verified(path: Path) -> bool:
+    """True when this exact file (same size and modification time) already passed the hash check.
+
+    Hashing the 307 MB file takes seconds of CPU; without this it ran again every time the
+    cached backend was released and loaded again.
+    """
+    try:
+        return _marker(path).read_text(encoding="ascii") == _stamp(path)
+    except OSError:
+        return False
+
+
+def _remember_verified(path: Path) -> None:
+    try:
+        _marker(path).write_text(_stamp(path), encoding="ascii")
+    except OSError:
+        pass  # Only a speed-up; a read-only cache folder still works
+
+
 def ensure_vision_model() -> Path:
     """Verify cached weights."""
     path = vision_model_path()
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_file() and _recently_verified(path):
+        return path
     if path.is_file() and _file_sha256(path) == VISION_SHA256:
+        _remember_verified(path)
         return path
     temporary = path.with_name(f"{path.name}.{os.getpid()}.part")
     try:
@@ -112,6 +143,7 @@ def ensure_vision_model() -> Path:
                 "Berkas model umum tidak utuh. Muat ulang halaman untuk mengunduh lagi."
             )
         temporary.replace(path)
+        _remember_verified(path)
     finally:
         temporary.unlink(missing_ok=True)
     return path
