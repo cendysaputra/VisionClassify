@@ -71,8 +71,10 @@ jobs:
 
       - name: Install extraction dependencies
         run: |
-          pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install transformers onnx onnxruntime==1.23.2 numpy==2.4.6 pillow==13.0.0
+          # Same versions as the run that built the shipped v8 model (run 45121789922), so a retrain
+          # reproduces it instead of picking up whatever was released since (AGENTS.md rule 13).
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+          pip install transformers==5.24.0 onnx==1.23.2 onnxruntime==1.23.2 numpy==2.4.6 pillow==13.0.0
 
       - uses: actions/download-artifact@v8
         with:
@@ -124,8 +126,8 @@ jobs:
 
       - name: Install training and test dependencies
         run: |
-          pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install transformers onnx scikit-learn
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
+          pip install transformers==5.24.0 onnx==1.23.2 scikit-learn==1.9.1
           pip install -r requirements-dev.txt
 
       - uses: actions/download-artifact@v8
