@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from eval_cifar_test import load_test
+from eval_cifar_test import LogitsBackend, load_test
 
 from classify import (
     CLASS_NAMES,
@@ -78,13 +78,13 @@ def model_name(path: Path, digest: str) -> str:
     return path.name
 
 
-def window_scores(backend, batch: np.ndarray, target: int) -> list[tuple[int, int, float]]:
+def window_scores(backend: LogitsBackend, batch: np.ndarray, target: int) -> list[tuple[int, int, float]]:
     """(top, left, P(target)) with only one WINDOW x WINDOW square visible, the rest 0 (mid grey).
 
     One image per call, as in the app: the model quantizes per batch, so batching the
     windows would change their scores.
     """
-    scores = []
+    scores: list[tuple[int, int, float]] = []
     for top in range(0, MODEL_INPUT_SIZE - WINDOW + 1, STRIDE):
         for left in range(0, MODEL_INPUT_SIZE - WINDOW + 1, STRIDE):
             masked = np.zeros_like(batch)
@@ -199,7 +199,7 @@ def main() -> None:
         for i, t in enumerate(step_txt):
             t.set_color(ACCENT if i == k else (INK if i < k else MUTED))
 
-    def update(f: int):
+    def update(f: int) -> list[object]:
         if f < bounds[1]:  # reveal the 32x32 image row by row
             set_step(0)
             rows = int(32 * (f + 1) / PHASES[0])
