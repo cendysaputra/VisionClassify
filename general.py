@@ -51,10 +51,12 @@ class GeneralModelError(RuntimeError):
 
 
 def embeddings_path() -> Path:
+    """The committed label pack, data/general_label_embeddings.npz."""
     return Path(__file__).resolve().parent / "data" / EMBEDDINGS_FILENAME
 
 
 def cache_dir() -> Path:
+    """Where the CLIP weights are kept: $GENERAL_MODEL_CACHE, else ~/.cache/VisionClassify."""
     override = os.environ.get("GENERAL_MODEL_CACHE")
     if override:
         return Path(override)
@@ -66,6 +68,7 @@ def vision_model_path() -> Path:
 
 
 def vision_weights_cached() -> bool:
+    """Whether a file of the right size is cached; only picks the spinner text, not a hash check."""
     path = vision_model_path()
     return path.is_file() and path.stat().st_size == VISION_BYTES
 
@@ -79,6 +82,7 @@ def _file_sha256(path: Path) -> str:
 
 
 def _download(url: str, dest: Path, max_bytes: int = VISION_BYTES) -> None:
+    """Stream url to dest in 1 MB chunks; any failure deletes dest and raises GeneralModelError."""
     request = urllib.request.Request(url, headers={"User-Agent": "VisionClassify/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response, dest.open("wb") as handle:
@@ -106,10 +110,12 @@ def _download(url: str, dest: Path, max_bytes: int = VISION_BYTES) -> None:
 
 
 def _marker(path: Path) -> Path:
+    """The file that remembers a passed hash check, next to the weights."""
     return path.with_name(f"{path.name}.verified")
 
 
 def _stamp(path: Path) -> str:
+    """Size, modification time and expected hash; any change to the file changes the stamp."""
     info = path.stat()
     return f"{info.st_size} {info.st_mtime_ns} {VISION_SHA256}"
 
@@ -161,6 +167,7 @@ def ensure_vision_model() -> Path:
 
 
 def _unit_rows(vectors: np.ndarray) -> np.ndarray:
+    """L2-normalised copy, one row per vector, so a dot product is the cosine similarity."""
     rows = np.array(vectors, dtype=np.float32, copy=True)
     if rows.ndim == 1:
         rows = rows.reshape(1, -1)
@@ -171,6 +178,7 @@ def _unit_rows(vectors: np.ndarray) -> np.ndarray:
 
 
 def _softmax(scores: np.ndarray) -> np.ndarray:
+    """Label probabilities from cosine scores, scaled by CLIP's LOGIT_SCALE like the original model."""
     logits = LOGIT_SCALE * np.asarray(scores, dtype=np.float64)
     logits -= np.max(logits)
     exponents = np.exp(logits)
@@ -227,6 +235,7 @@ def score_embeddings(
 
 
 def _limit_aspect(image: Image.Image, max_ratio: int) -> Image.Image:
+    """Centre crop a very wide or tall image to at most max_ratio:1, keeping its middle."""
     width, height = image.size
     if width > height * max_ratio:
         new_width = height * max_ratio
