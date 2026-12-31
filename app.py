@@ -58,6 +58,11 @@ RESULT_CACHE_ENTRIES = 64
 
 @st.cache_data(show_spinner=False, max_entries=RESULT_CACHE_ENTRIES)
 def classify_upload(_model: CifarBackend, payload: bytes) -> tuple[Image.Image, Prediction]:
+    """Preview and CIFAR-10 prediction for one upload, cached by its bytes.
+
+    The leading underscore tells Streamlit not to hash the model; there is one CIFAR-10
+    model, so the bytes alone identify the result.
+    """
     image = load_image(payload)
     return preview_image(image), _model.predict(image)
 
@@ -66,6 +71,11 @@ def classify_upload(_model: CifarBackend, payload: bytes) -> tuple[Image.Image, 
 def classify_upload_general(
     payload: bytes, backend_id: str, _backend: GeneralLike
 ) -> tuple[Image.Image, Prediction]:
+    """Preview and General mode prediction for one upload.
+
+    The backend itself is not hashed (leading underscore), so its `cache_id` is part of
+    the key instead: results from another model or label pack are never served.
+    """
     del backend_id
     image = load_image(payload)
     return preview_image(image), _backend.predict(image)
