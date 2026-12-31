@@ -541,3 +541,18 @@ def test_load_image_keeps_the_exif_rotation_of_a_reduced_png() -> None:
     Image.new("RGB", (4000, 2000), (200, 10, 10)).save(buffer, format="PNG", exif=exif)
     loaded = classify.load_image(buffer.getvalue())
     assert loaded.height > loaded.width
+
+
+def test_load_image_falls_back_to_thumbnail_when_reduce_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    import classify
+
+    def failing_reduce(self: Image.Image, factor: int) -> Image.Image:
+        raise ValueError("reduce not supported")
+
+    # reduce() is only a memory saving; if Pillow refuses it, the full decode is
+    # still shrunk by thumbnail() and the upload is classified as usual.
+    monkeypatch.setattr(Image.Image, "reduce", failing_reduce)
+    loaded = load_image(_png_bytes(Image.new("RGB", (3000, 1500), (10, 200, 10))))
+    assert max(loaded.size) == classify.DECODE_MAX_SIDE
+    assert loaded.size == (1024, 512)
+    assert loaded.getpixel((0, 0)) == (10, 200, 10)
