@@ -1,4 +1,15 @@
-"""Evaluate CIFAR-10 ONNX."""
+"""Measure the CIFAR-10 model on the 10,000 test images, exactly as the app predicts.
+
+Not part of the Streamlit runtime; needs requirements.txt only:
+
+    python scripts/eval_cifar_test.py                  # print accuracy
+    python scripts/eval_cifar_test.py --write-results  # also update results/
+
+The archive is downloaded from CIFAR_URL and checked against its published MD5. Images
+go through the app's preprocessing and test-time policy, one at a time by default
+(--batch-size 1) as in the app. The Verify model accuracy workflow runs this with
+--write-results, and the README quotes the JSON it writes (AGENTS.md rule 6).
+"""
 
 from __future__ import annotations
 
@@ -105,7 +116,7 @@ def predict(
     total = len(images_uint8)
     for policy in policies:
         views = len(TTA_POLICIES[policy])
-        # Cap batch views
+        # Each image becomes `views` rows (one per TTA view); keep a run within batch_size rows.
         step = max(1, batch_size // views)
         classes = np.empty(total, dtype=np.int64)
         for start in range(0, total, step):
