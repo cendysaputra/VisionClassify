@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import pickle
 import sys
+import tarfile
 from pathlib import Path
 from typing import Never
 
@@ -110,6 +112,30 @@ def test_ensure_cifar100_reuses_an_extracted_copy(tmp_path: Path, monkeypatch: p
     folder = _cifar100_folder(tmp_path, ["apple"], [0])
     monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
     assert evaluator.ensure_cifar100(tmp_path) == folder
+
+
+def test_ensure_cifar100_downloads_checks_and_extracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    built = _cifar100_folder(tmp_path / "built", ["apple"], [0])
+    source = tmp_path / "source.tar.gz"
+    with tarfile.open(source, "w:gz") as tar:
+        for member in ("meta", "test"):
+            payload = (built / member).read_bytes()
+            info = tarfile.TarInfo(f"cifar-100-python/{member}")
+            info.size = len(payload)
+            tar.addfile(info, io.BytesIO(payload))
+    calls: list[str] = []
+
+    def fake_download(url: str, dest: Path) -> None:
+        calls.append(url)
+        Path(dest).write_bytes(source.read_bytes())
+
+    root = tmp_path / "data"
+    monkeypatch.setattr(evaluator, "CIFAR100_MD5", evaluator._md5(source))
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", fake_download)
+    folder = evaluator.ensure_cifar100(root)
+    assert folder == root / "cifar-100-python"
+    assert (folder / "meta").read_bytes() == (built / "meta").read_bytes()
+    assert calls == [evaluator.CIFAR100_URL]
 
 
 def _no_download(*args: object, **kwargs: object) -> Never:
