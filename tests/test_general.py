@@ -380,7 +380,7 @@ def test_load_embedding_pack_never_unpickles_objects(tmp_path: Path) -> None:
     # np.load runs with allow_pickle=False, so an object array (which would be
     # unpickled, and could run code) is refused instead of loaded.
     path = _write_pack(tmp_path / "pack.npz", keys=np.asarray([object()], dtype=object))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="allow_pickle"):
         load_embedding_pack(path)
 
 
