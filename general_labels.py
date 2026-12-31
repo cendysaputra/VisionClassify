@@ -1,4 +1,8 @@
-"""General mode labels."""
+"""The 256 General mode labels: key, English name for the prompt, Indonesian name for the app.
+
+Changing a name or prompt changes data/general_label_embeddings.npz, which only the
+Verify General mode workflow may rebuild (AGENTS.md rule 7).
+"""
 
 from __future__ import annotations
 
@@ -14,7 +18,8 @@ class GeneralLabel:
     prompts: tuple[str, ...] = ()
 
 
-# Custom label prompts
+# Labels listed here use these hand-written prompts instead of the one default prompt;
+# their label score is the best of them (see general.score_embeddings).
 SPECIAL_PROMPTS: dict[str, tuple[str, ...]] = {
     "person": (
         "a photo of a person.",
@@ -341,11 +346,12 @@ _ROWS: tuple[tuple[str, str, str, str], ...] = (
 
 
 def _article(name: str) -> str:
+    """'an' before a vowel letter, else 'a'; scripts/build_general_embeddings.py uses it too."""
     return "an" if name[:1].lower() in "aeiou" else "a"
 
 
 def prompt_texts(label: GeneralLabel) -> tuple[str, ...]:
-    """Build CLIP prompts."""
+    """The label's hand-written prompts, or the one default "a photo of a/an <name>."."""
     if label.prompts:
         return label.prompts
     article = _article(label.name_en)
@@ -367,10 +373,12 @@ _BY_ID = {label.name_id: label for label in LABELS}
 
 
 def label_by_id(name_id: str) -> GeneralLabel | None:
+    """The label with this Indonesian name, as shown in the app, or None."""
     return _BY_ID.get(name_id)
 
 
 def labels_by_category() -> tuple[tuple[str, tuple[GeneralLabel, ...]], ...]:
+    """Labels grouped under their category titles, in CATEGORIES order, for the app's list."""
     grouped: dict[str, list[GeneralLabel]] = {key: [] for key, _title in CATEGORIES}
     for label in LABELS:
         grouped[label.category].append(label)
