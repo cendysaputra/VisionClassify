@@ -233,10 +233,10 @@ def preprocess_general(image: Image.Image) -> np.ndarray:
         raise GeneralModelError("Gambar terlalu kecil untuk mode Umum.")
     if width < height:
         new_width = INPUT_SIZE
-        new_height = max(INPUT_SIZE, int(round(height * INPUT_SIZE / width)))
+        new_height = max(INPUT_SIZE, round(height * INPUT_SIZE / width))
     else:
         new_height = INPUT_SIZE
-        new_width = max(INPUT_SIZE, int(round(width * INPUT_SIZE / height)))
+        new_width = max(INPUT_SIZE, round(width * INPUT_SIZE / height))
     resized = prepared.resize((new_width, new_height), Image.Resampling.BICUBIC)
     left = max(0, (new_width - INPUT_SIZE) // 2)
     top = max(0, (new_height - INPUT_SIZE) // 2)
