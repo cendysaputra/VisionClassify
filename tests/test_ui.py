@@ -48,8 +48,10 @@ def test_result_card_shows_optional_parts_only_when_given() -> None:
     from ui import result_card_html
 
     plain = result_card_html("Kapal", 0.9123)
-    assert 'role="status"' in plain and "Probabilitas: 91.23%" in plain
-    assert "hasil-en" not in plain and "hasil-ragu" not in plain
+    assert 'role="status"' in plain
+    assert "Probabilitas: 91.23%" in plain
+    assert "hasil-en" not in plain
+    assert "hasil-ragu" not in plain
 
     full = result_card_html("Rumah", 0.53, english="house", unsure_html='<p class="hasil-ragu">x</p>')
     assert '<div class="hasil-en">house</div>' in full
@@ -68,7 +70,8 @@ def test_result_card_escapes_the_label_and_english_name() -> None:
     from ui import result_card_html
 
     html = result_card_html("<img src=x>", 0.5, english='"rock" & <b>')
-    assert "<img" not in html and "<b>" not in html
+    assert "<img" not in html
+    assert "<b>" not in html
     assert '<div class="hasil-kelas">&lt;img src=x&gt;</div>' in html
     assert '<div class="hasil-en">&quot;rock&quot; &amp; &lt;b&gt;</div>' in html
 
