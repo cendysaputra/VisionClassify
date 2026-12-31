@@ -193,7 +193,7 @@ def main() -> None:
     for s in ax_p.spines.values():
         s.set_visible(False)
 
-    bounds = np.cumsum([0] + PHASES)
+    bounds = np.cumsum([0, *PHASES])
 
     def set_step(k: int) -> None:
         for i, t in enumerate(step_txt):
