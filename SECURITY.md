@@ -26,6 +26,11 @@ asks for a private way to send it, and the maintainer will reply there.
   against their published MD5 and extracted with tarfile's `data` filter, which refuses
   entries that would land outside the data folder. The CLIP text model and tokenizer used to
   build label embeddings are checked against pinned SHA-256 values.
+- **Environment variables** change what the app trusts. `GENERAL_MODEL_CACHE` decides where
+  the CLIP weights are read from; a file there is only used once it passed the SHA-256 check
+  described above. `GENERAL_MODEL_MOCK` makes General mode answer every photo with a fixed
+  label and is for tests only: never set it on a deployed app. `scripts/eval_general.py`
+  refuses to run while it is set.
 - **Dependencies** are pinned in `requirements.txt`. CI runs `pip-audit --strict` on them, and
   Dependabot proposes updates weekly.
 
