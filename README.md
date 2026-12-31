@@ -1,12 +1,12 @@
 # VisionClassify
 
-Lightweight Streamlit and ONNX Runtime web app with **98.57%** CIFAR 10 test accuracy and **91.44%** Top 5 accuracy across **256** general object labels. Both numbers are measured one image at a time, as the app runs.
+Lightweight Streamlit and ONNX Runtime web app with **98.57%** CIFAR 10 test accuracy and **91.31%** Top 5 accuracy across **256** general object labels. Both numbers are measured one image at a time, as the app runs.
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.68-FF4B4B)
 ![ONNX Runtime](https://img.shields.io/badge/Runtime-ONNX-005CED)
 ![CIFAR 10](https://img.shields.io/badge/CIFAR%2010-98.57%25-2EA043)
-![General Top 5](https://img.shields.io/badge/General%20Top%205-91.44%25-0969DA)
+![General Top 5](https://img.shields.io/badge/General%20Top%205-91.31%25-0969DA)
 ![License](https://img.shields.io/badge/License-MIT-blue)
 
 ![The CIFAR-10 process on a real test image: the 32×32 image is shown, resized to the 224×224 model input, a window map shows which parts of the image the model relies on, and the top-5 class bars grow](docs/process.gif)
@@ -95,17 +95,17 @@ Zero shot CLIP ViT-L/14 (INT8 ONNX) on 1,530 CIFAR 100 test images (30 per class
     <tr>
       <td align="left">256 Label Top 1</td>
       <td align="left">61.70%</td>
-      <td align="left"><b>72.88%</b></td>
+      <td align="left"><b>72.68%</b></td>
     </tr>
     <tr>
       <td align="left">51 Class Top 1</td>
       <td align="left">73.92%</td>
-      <td align="left"><b>86.67%</b></td>
+      <td align="left"><b>86.47%</b></td>
     </tr>
     <tr>
       <td align="left">256 Label Top 5</td>
       <td align="left">83.99%</td>
-      <td align="left"><b>91.44%</b></td>
+      <td align="left"><b>91.31%</b></td>
     </tr>
     <tr>
       <td align="left">Vision Weights Size</td>
@@ -117,7 +117,7 @@ Zero shot CLIP ViT-L/14 (INT8 ONNX) on 1,530 CIFAR 100 test images (30 per class
 
 Both columns are measured one image at a time ([`results/general_metrics.json`](results/general_metrics.json)). INT8 scores moved by up to 14 images between GitHub runners, so differences below about one point are noise.
 
-The label embeddings in `data/general_label_embeddings.npz` are built by `scripts/build_general_embeddings.py` from the prompts in `general_labels.py`, and the **Verify General mode** workflow commits whatever that script builds. Each verify run writes its comparison with a seven template ensemble to [`results/general_comparison.json`](results/general_comparison.json); in the latest run the ensemble scored slightly lower (1,103 vs 1,115 for 256 label Top 1).
+The label embeddings in `data/general_label_embeddings.npz` are built by `scripts/build_general_embeddings.py` from the prompts in `general_labels.py`, and the **Verify General mode** workflow commits whatever that script builds. Each verify run writes its comparison with a seven template ensemble to [`results/general_comparison.json`](results/general_comparison.json); in the latest run the ensemble scored slightly lower (1,104 vs 1,112 for 256 label Top 1).
 
 * Metrics: [`results/general_metrics.json`](results/general_metrics.json)
 * Verify: `python scripts/eval_general.py`, or the **Verify General mode** workflow
