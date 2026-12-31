@@ -268,7 +268,8 @@ def test_decode_cap_covers_later_resizes() -> None:
 def test_load_image_scales_16_bit_grey() -> None:
     ramp = np.linspace(0, 65535, 64 * 64).reshape(64, 64).astype(np.uint16)
     loaded = np.asarray(load_image(_png_bytes(Image.fromarray(ramp))))
-    assert loaded.min() == 0 and loaded.max() == 255
+    assert loaded.min() == 0
+    assert loaded.max() == 255
     # Without scaling nearly every pixel clips to white.
     assert 100 < loaded.mean() < 155
 
@@ -340,7 +341,8 @@ def test_preprocess_shrinks_large_images_before_the_final_resize() -> None:
     # to the model size; the result must still be one normalized 224 x 224 batch.
     batch = preprocess(Image.new("RGB", (1024, 1024), (255, 0, 0)))
     assert batch.shape == (1, 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE)
-    assert np.allclose(batch[0, 0], 1.0) and np.allclose(batch[0, 1], -1.0)
+    assert np.allclose(batch[0, 0], 1.0)
+    assert np.allclose(batch[0, 1], -1.0)
 
 
 def test_horizontal_flip_rejects_a_batch_without_four_axes() -> None:
