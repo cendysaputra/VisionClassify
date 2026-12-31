@@ -184,7 +184,7 @@ def _run_main(
         assert len(images_uint8) == len(labels)
         predicted = labels.copy()
         predicted[:wrong] = 3
-        return {policy: predicted for policy in policies}
+        return dict.fromkeys(policies, predicted)
 
     monkeypatch.setattr(evaluator, "ROOT", tmp_path)
     monkeypatch.setattr(evaluator, "load_cifar_backend", lambda path: object())
