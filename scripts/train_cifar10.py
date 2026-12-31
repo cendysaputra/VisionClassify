@@ -32,7 +32,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from classify import CLASS_NAMES, MODEL_FILENAME, MODEL_INPUT_SIZE  # noqa: E402
+from classify import CLASS_NAMES, MODEL_FILENAME, MODEL_INPUT_SIZE
 
 CIFAR10_URL = "https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz"
 CIFAR10_MD5 = "c58f30108f718f92721af3b95e74349a"
