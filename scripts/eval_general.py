@@ -151,11 +151,15 @@ def _score_pack(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--data-dir", default=str(ROOT / "data"))
-    parser.add_argument("--per-class", type=int, default=30)
+    parser = argparse.ArgumentParser(description="Measure General mode zero-shot on CIFAR-100.")
+    parser.add_argument(
+        "--data-dir", default=str(ROOT / "data"), help="Where the CIFAR-100 archive is downloaded and extracted."
+    )
+    parser.add_argument(
+        "--per-class", type=int, default=30, help="Test images per matching CIFAR-100 class (default 30)."
+    )
     # Batch size 1 like the app: the INT8 vision model quantizes per batch.
-    parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--batch-size", type=int, default=1, help="Images per vision model run (default 1).")
     parser.add_argument(
         "--embeddings",
         default=None,
@@ -173,7 +177,9 @@ def main() -> None:
         default=None,
         help="Write comparison JSON for --compare packs.",
     )
-    parser.add_argument("--write-results", action="store_true")
+    parser.add_argument(
+        "--write-results", action="store_true", help="Write results/general_metrics.json for the committed pack."
+    )
     args = parser.parse_args()
     if args.embeddings and args.write_results:
         parser.error("--write-results only records the committed embedding pack")
