@@ -25,11 +25,19 @@ def _requirement_pins() -> dict[str, str]:
     return pins
 
 
+# The training workflow pins the versions of the run that built the shipped model, so a
+# retrain reproduces it (comment in train-cifar10.yml, AGENTS.md rule 13). Those pins may
+# lag behind requirements.txt on purpose; every other workflow must match it.
+REBUILD_PINNED_WORKFLOWS = {"train-cifar10.yml"}
+
+
 def test_workflow_installs_use_the_pinned_requirement_versions() -> None:
     pins = _requirement_pins()
     assert {"numpy", "onnxruntime", "pillow", "pytest"} <= set(pins)
     mismatches = []
     for workflow in WORKFLOWS:
+        if workflow.name in REBUILD_PINNED_WORKFLOWS:
+            continue
         for line in workflow.read_text(encoding="utf-8").splitlines():
             if "pip install" not in line:
                 continue
@@ -153,3 +161,9 @@ def test_readme_label_count_matches_the_label_list() -> None:
     assert f"also appear in the {count} labels" in readme
     assert f"{count} Label Top 1" in readme
     assert f"{count} Label Top 5" in readme
+
+
+def test_rebuild_pinned_workflows_exist_and_explain_their_pins() -> None:
+    for name in REBUILD_PINNED_WORKFLOWS:
+        text = _read(f".github/workflows/{name}")
+        assert "reproduces it" in text, f"{name} must say why its pins differ from requirements.txt"
