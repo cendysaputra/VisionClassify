@@ -118,6 +118,22 @@ def test_folders_expand_to_their_images(tmp_path: Path, backend: _Backend, capsy
     assert printed == [str(folder / "a.png"), str(folder / "b.PNG")]
 
 
+def test_folders_skip_hidden_files(tmp_path: Path, backend: _Backend, capsys: pytest.CaptureFixture[str]) -> None:
+    folder = tmp_path / "foto"
+    folder.mkdir()
+    _png(folder / "a.png")
+    (folder / "._a.png").write_bytes(b"\x00\x05\x16\x07 metadata macOS")
+    assert predict.main([str(folder)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.splitlines()[0].startswith(str(folder / "a.png"))
+    assert captured.err == ""
+
+
+def test_a_hidden_file_named_directly_is_still_classified(tmp_path: Path, backend: _Backend) -> None:
+    hidden = _png(tmp_path / ".tersembunyi.png")
+    assert predict.expand_paths([hidden]) == [hidden]
+
+
 def test_bad_files_are_reported_and_set_the_exit_code(
     tmp_path: Path,
     backend: _Backend,

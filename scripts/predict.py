@@ -63,18 +63,19 @@ def positive_int(text: str) -> int:
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp")
 
 
+def _is_listed_image(path: Path) -> bool:
+    # Hidden files are skipped: macOS leaves "._photo.jpg" metadata files next to every
+    # photo on shared drives, and they are not images, so each one was reported as a
+    # failure and set exit code 1 for a folder of good photos.
+    return path.is_file() and not path.name.startswith(".") and path.suffix.lower() in IMAGE_SUFFIXES
+
+
 def expand_paths(paths: Sequence[Path]) -> list[Path]:
-    """Files as given; folders become their image files (not recursive), sorted by name."""
+    """Files as given; folders become their visible image files (not recursive), sorted by name."""
     expanded: list[Path] = []
     for path in paths:
         if path.is_dir():
-            expanded.extend(
-                sorted(
-                    child
-                    for child in path.iterdir()
-                    if child.is_file() and child.suffix.lower() in IMAGE_SUFFIXES
-                )
-            )
+            expanded.extend(sorted(child for child in path.iterdir() if _is_listed_image(child)))
         else:
             expanded.append(path)
     return expanded
