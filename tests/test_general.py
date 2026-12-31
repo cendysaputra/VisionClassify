@@ -293,6 +293,19 @@ def test_ensure_vision_model_hashes_a_verified_file_only_once(tmp_path: Path, mo
     assert len(hashed) == 1
 
 
+def test_ensure_vision_model_works_when_the_marker_cannot_be_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_weights(monkeypatch, tmp_path)
+    weights = tmp_path / general.VISION_FILENAME
+    weights.write_bytes(b"weights")
+    # A directory where the marker file should go makes writing it fail, as a
+    # read-only cache folder would. The marker only saves time, so loading goes on.
+    (tmp_path / f"{general.VISION_FILENAME}.verified").mkdir()
+    assert general.ensure_vision_model() == weights
+    assert not general._recently_verified(weights)
+
+
 def test_ensure_vision_model_hashes_again_when_the_file_changed(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
