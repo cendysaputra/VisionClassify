@@ -1,4 +1,8 @@
-"""CIFAR-10 ONNX classifier."""
+"""Image decoding for both modes, and the CIFAR-10 ONNX classifier.
+
+load_image() is the one place uploads are decoded, by the app and by scripts/predict.py,
+so both modes get the same size limits and orientation handling.
+"""
 
 from __future__ import annotations
 
@@ -32,7 +36,7 @@ PREVIEW_MAX_SIDE = 512
 # Longest side kept after decoding. Must stay at least PREVIEW_MAX_SIDE and
 # general._MAX_SIDE (768), the largest sizes used after loading.
 DECODE_MAX_SIDE = 1024
-# Limit image pixels
+# Images with more pixels are refused from their header, before decoding (see load_image).
 MAX_IMAGE_PIXELS = 40_000_000
 ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP")
 LOW_CONFIDENCE_THRESHOLD = 0.5
@@ -47,7 +51,7 @@ _UNREADABLE = "Gambar tidak dapat dibaca. Gunakan file JPG, PNG, atau WEBP yang 
 
 
 class ImageLoadError(ValueError):
-    """Unreadable image error."""
+    """An upload that cannot be used; the Indonesian message is shown to the user."""
 
 
 class _NodeArg(Protocol):
@@ -122,7 +126,11 @@ def _reduced(image: Image.Image) -> Image.Image:
 
 
 def load_image(source: bytes | bytearray | IO[bytes]) -> Image.Image:
-    """Decode RGB image."""
+    """Decode an upload to an upright 8-bit RGB image of at most DECODE_MAX_SIDE px.
+
+    Only JPEG, PNG and WEBP are opened, images over MAX_IMAGE_PIXELS are refused from the
+    header before decoding, and every failure becomes ImageLoadError.
+    """
     if isinstance(source, (bytes, bytearray)):
         source = io.BytesIO(source)
     if hasattr(source, "seek"):
