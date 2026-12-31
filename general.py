@@ -186,7 +186,12 @@ def score_embeddings(
     prompt_label_index: np.ndarray,
     null_embeds: np.ndarray,
 ) -> Prediction:
-    """Score cosine similarity."""
+    """Rank all labels for one image embedding by cosine similarity.
+
+    A label's score is the best of its prompt rows. The result is unsure when the best
+    label beats the null prompts by less than NULL_MARGIN, or the runner-up by less than
+    MIN_LABEL_GAP.
+    """
     image = _unit_rows(np.asarray(image_embed, dtype=np.float32).reshape(-1))[0]
     prompts = _unit_rows(prompt_embeds)
     nulls = _unit_rows(null_embeds)
@@ -235,7 +240,11 @@ def _limit_aspect(image: Image.Image, max_ratio: int) -> Image.Image:
 
 
 def preprocess_general(image: Image.Image) -> np.ndarray:
-    """Preprocess CLIP input."""
+    """CLIP input batch: shortest side to 224 px, centre crop, CLIP mean/std, NCHW.
+
+    Very wide or tall photos are first cropped to at most a 3:1 ratio, so the centre crop
+    still shows a meaningful part of them.
+    """
     prepared = image.convert("RGB")
     prepared.thumbnail((_MAX_SIDE, _MAX_SIDE), Image.Resampling.BICUBIC)
     prepared = _limit_aspect(prepared, _MAX_ASPECT)
@@ -290,7 +299,10 @@ def load_embedding_pack(path: Path | None = None) -> dict[str, np.ndarray]:
 
 
 class GeneralBackend:
-    """ONNX CLIP backend."""
+    """CLIP image encoder plus the label pack; one instance is shared by all visitors.
+
+    The lock serialises session.run so concurrent visitors do not run the encoder at once.
+    """
 
     def __init__(self, session: OnnxSession, pack: dict[str, np.ndarray], cache_id: str = BACKEND_ID):
         self._session = session
@@ -320,7 +332,7 @@ class GeneralBackend:
 
 
 class _FixedBackend:
-    """Mock test backend."""
+    """Fixed answer for tests and GENERAL_MODEL_MOCK; never downloads or runs a model."""
 
     def __init__(self, prediction: Prediction, cache_id: str):
         self._prediction = prediction
