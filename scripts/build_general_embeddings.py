@@ -5,7 +5,7 @@ Not part of the Streamlit runtime. Needs onnxruntime, tokenizers and numpy:
     pip install onnxruntime tokenizers numpy
     python scripts/build_general_embeddings.py
 
-The CLIP ViT-B/16 text encoder and tokenizer are downloaded from a pinned
+The CLIP ViT-L/14 text encoder and tokenizer are downloaded from a pinned
 Hugging Face revision (the same revision as the vision encoder in general.py),
 so the output only changes when general_labels.py or this script changes.
 
