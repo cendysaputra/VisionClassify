@@ -114,7 +114,9 @@ def test_ensure_cifar100_reuses_an_extracted_copy(tmp_path: Path, monkeypatch: p
     assert evaluator.ensure_cifar100(tmp_path) == folder
 
 
-def test_ensure_cifar100_downloads_checks_and_extracts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ensure_cifar100_downloads_checks_and_extracts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     built = _cifar100_folder(tmp_path / "built", ["apple"], [0])
     source = tmp_path / "source.tar.gz"
     with tarfile.open(source, "w:gz") as tar:
@@ -133,6 +135,7 @@ def test_ensure_cifar100_downloads_checks_and_extracts(tmp_path: Path, monkeypat
     monkeypatch.setattr(evaluator, "CIFAR100_MD5", evaluator._md5(source))
     monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", fake_download)
     folder = evaluator.ensure_cifar100(root)
+    assert "Downloading CIFAR-100" in capsys.readouterr().out
     assert folder == root / "cifar-100-python"
     assert (folder / "meta").read_bytes() == (built / "meta").read_bytes()
     assert calls == [evaluator.CIFAR100_URL]

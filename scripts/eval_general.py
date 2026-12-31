@@ -64,6 +64,8 @@ def ensure_cifar100(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     archive = root / "cifar-100-python.tar.gz"
     if not archive.is_file():
+        # About 160 MB; say so, or the run looks stuck before the first score line.
+        print(f"Downloading CIFAR-100 from {CIFAR100_URL}", flush=True)
         urllib.request.urlretrieve(CIFAR100_URL, archive)
     actual_md5 = _md5(archive)
     if actual_md5 != CIFAR100_MD5:
