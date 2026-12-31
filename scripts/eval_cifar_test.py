@@ -10,6 +10,7 @@ import sys
 import tarfile
 import urllib.request
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -90,9 +91,17 @@ def preprocess_batch(images_uint8: np.ndarray) -> np.ndarray:
     return batch
 
 
-def predict(backend, images_uint8: np.ndarray, batch_size: int, policies: tuple[str, ...]) -> dict[str, np.ndarray]:
-    """Run batch evaluation."""
-    predicted = {}
+class LogitsBackend(Protocol):
+    """What predict() needs: classify.CifarBackend, or a fake in the tests."""
+
+    def predict_logits(self, batch: np.ndarray, /) -> np.ndarray: ...
+
+
+def predict(
+    backend: LogitsBackend, images_uint8: np.ndarray, batch_size: int, policies: tuple[str, ...]
+) -> dict[str, np.ndarray]:
+    """Predicted class per image for each TTA policy, with at most batch_size views per run."""
+    predicted: dict[str, np.ndarray] = {}
     total = len(images_uint8)
     for policy in policies:
         views = len(TTA_POLICIES[policy])
