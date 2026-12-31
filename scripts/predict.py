@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Protocol
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from classify import ImageLoadError, Prediction, load_cifar_backend, load_image  # noqa: E402
+from classify import ImageLoadError, Prediction, load_cifar_backend, load_image
 
 if TYPE_CHECKING:
     from PIL import Image
