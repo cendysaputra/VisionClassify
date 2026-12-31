@@ -186,7 +186,9 @@ def main() -> None:
     ax_p.set_xticks([])
     ax_p.set_yticks([])
     ax_p.set_title("top-5 classes", fontsize=9, color=INK2, loc="left")
-    labels = [ax_p.text(0.0, i - 0.36, n, fontsize=9, color=INK, va="bottom", alpha=0) for i, n in enumerate(names)]
+    name_texts = [
+        ax_p.text(0.0, i - 0.36, n, fontsize=9, color=INK, va="bottom", alpha=0) for i, n in enumerate(names)
+    ]
     values = [ax_p.text(0, i, "", fontsize=9, color=INK, va="center") for i in range(5)]
     for s in ax_p.spines.values():
         s.set_visible(False)
@@ -231,7 +233,7 @@ def main() -> None:
                 b.set_width(w)
                 values[i].set_position((w + 0.02, i))
                 values[i].set_text(f"{100 * probs[idx] * g:.1f}%")
-                labels[i].set_alpha(1)
+                name_texts[i].set_alpha(1)
         return []
 
     anim = FuncAnimation(fig, update, frames=int(bounds[-1]), blit=False)
