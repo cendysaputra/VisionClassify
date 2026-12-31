@@ -148,7 +148,7 @@ def test_umum_invalid_upload_is_rejected(monkeypatch: pytest.MonkeyPatch) -> Non
         st.cache_resource.clear()
 
 
-def test_switching_back_to_cifar_releases_the_general_model(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_switching_back_to_cifar_shows_the_cifar_page(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "sure")
     try:
         assert app.session_state["loaded_model_kind"] == "Umum"
@@ -200,7 +200,7 @@ def test_missing_model_file_shows_an_error_instead_of_an_uploader(monkeypatch: p
         st.cache_resource.clear()
 
 
-def test_switching_to_umum_releases_the_cifar_model(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_switching_to_umum_shows_the_general_uploader(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
     st.cache_resource.clear()
     try:
