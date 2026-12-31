@@ -241,7 +241,7 @@ def test_every_tta_policy_starts_with_the_plain_image() -> None:
         assert views.shape[0] == len(policy) * 2
         assert np.array_equal(views[:2], batch)
         assert len(set(policy)) == len(policy)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Kebijakan TTA tidak dikenal"):
         tta_views(batch, "tidak-ada")
 
 
@@ -344,7 +344,7 @@ def test_preprocess_shrinks_large_images_before_the_final_resize() -> None:
 
 
 def test_horizontal_flip_rejects_a_batch_without_four_axes() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Batch cermin harus berbentuk"):
         horizontal_flip(np.zeros((3, 224, 224), dtype=np.float32))
 
 
