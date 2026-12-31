@@ -211,7 +211,7 @@ def test_average_probabilities_means_the_two_views() -> None:
 
 
 def test_average_probabilities_rejects_a_single_vector_shape() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Rata-rata membutuhkan bentuk"):
         average_probabilities(np.zeros(10))
 
 
@@ -351,7 +351,7 @@ def test_horizontal_flip_rejects_a_batch_without_four_axes() -> None:
 def test_average_probabilities_rejects_non_finite_values() -> None:
     views = np.full((2, len(CLASS_NAMES)), 0.1)
     views[1, 3] = np.nan
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Probabilitas berisi nilai yang tidak valid"):
         average_probabilities(views)
 
 
