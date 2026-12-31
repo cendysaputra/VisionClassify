@@ -23,7 +23,6 @@ the figure is not a hand-picked success; the default is the first test image.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -40,7 +39,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from eval_cifar_test import LogitsBackend, load_test
+# sha256 is the checksum eval_cifar_test records for the model, so the GIF names the
+# same file the accuracy numbers belong to.
+from eval_cifar_test import LogitsBackend, load_test, sha256
 
 from classify import (
     CLASS_NAMES,
@@ -58,14 +59,6 @@ STEPS = ["1  Test image", "2  Resize 224×224", "3  Model + window map", "4  Pre
 # Frames per phase: pixel reveal, upscale fade, window sweep, bars grow, hold.
 PHASES = [18, 16, 30, 14, 26]
 WINDOW, STRIDE = 56, 28
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def model_name(path: Path, digest: str) -> str:
