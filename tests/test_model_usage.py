@@ -50,3 +50,17 @@ def test_a_released_model_is_tracked_again_once_used() -> None:
     assert usage.idle("CIFAR-10", now=IDLE_SECONDS) == ["Umum"]
     usage.mark("Umum", now=IDLE_SECONDS + 1)
     assert usage.idle("CIFAR-10", now=2 * IDLE_SECONDS + 1) == ["Umum"]
+
+
+def test_marks_from_many_sessions_at_once_are_all_kept() -> None:
+    import threading
+
+    # Every visitor's script run marks the model from its own thread.
+    usage = ModelUsage()
+    kinds = [f"model-{index}" for index in range(50)]
+    threads = [threading.Thread(target=usage.mark, args=(kind, 0.0)) for kind in kinds]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(usage.idle("aktif", now=IDLE_SECONDS)) == sorted(kinds)
