@@ -14,9 +14,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import build_general_embeddings as builder  # noqa: E402
+import build_general_embeddings as builder
 
-from general_labels import LABELS, prompt_texts  # noqa: E402
+from general_labels import LABELS, prompt_texts
 
 
 def _label(key: str) -> builder.GeneralLabel:

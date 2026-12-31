@@ -17,9 +17,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import eval_cifar_test as evaluator  # noqa: E402
+import eval_cifar_test as evaluator
 
-from classify import CLASS_NAMES, TTA_POLICIES, TTA_POLICY, preprocess  # noqa: E402
+from classify import CLASS_NAMES, TTA_POLICIES, TTA_POLICY, preprocess
 
 
 def test_confusion_counts_each_label_prediction_pair() -> None:

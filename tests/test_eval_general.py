@@ -14,10 +14,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import eval_general as evaluator  # noqa: E402
+import eval_general as evaluator
 
-import general  # noqa: E402
-from general_labels import LABELS  # noqa: E402
+import general
+from general_labels import LABELS
 
 KEYS = [label.key for label in LABELS]
 

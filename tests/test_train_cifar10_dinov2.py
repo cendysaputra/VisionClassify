@@ -7,7 +7,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import train_cifar10_dinov2 as trainer  # noqa: E402
+import train_cifar10_dinov2 as trainer
 
 
 def test_shard_slice_partitions_total_without_gaps_or_overlap() -> None:

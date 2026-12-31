@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import train_cifar10  # noqa: E402
+import train_cifar10
 
 
 def test_stratified_split_is_balanced_disjoint_and_deterministic() -> None:
