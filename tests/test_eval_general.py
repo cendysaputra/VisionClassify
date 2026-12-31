@@ -347,3 +347,25 @@ def test_main_rejects_a_bad_compare_entry_before_loading_anything(
     with pytest.raises(SystemExit):
         evaluator.main()
     assert "--compare entry must be NAME=PATH" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--comparison-out", "banding.json"], "--comparison-out needs --compare"),
+        (["--per-class", "0"], "must be 1 or more"),
+        (["--batch-size", "0"], "must be 1 or more"),
+    ],
+)
+def test_main_rejects_arguments_that_cannot_work_before_loading_anything(
+    argv: list[str], message: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def must_not_run(*args: object, **kwargs: object) -> Never:
+        raise AssertionError("must fail before loading data or the model")
+
+    monkeypatch.setattr(evaluator, "load_overlapping_test", must_not_run)
+    monkeypatch.setattr(evaluator.general, "load_backend", must_not_run)
+    monkeypatch.setattr(sys, "argv", ["eval_general.py", *argv])
+    with pytest.raises(SystemExit):
+        evaluator.main()
+    assert message in capsys.readouterr().err

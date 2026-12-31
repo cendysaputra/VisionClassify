@@ -183,6 +183,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.embeddings and args.write_results:
         parser.error("--write-results only records the committed embedding pack")
+    if args.comparison_out and not args.compare:
+        # Without packs to compare there is nothing to write; say so instead of
+        # finishing a full run and leaving the file missing.
+        parser.error("--comparison-out needs --compare")
+    if args.per_class < 1 or args.batch_size < 1:
+        parser.error("--per-class and --batch-size must be 1 or more")
     # Checked before anything is downloaded, so a typo does not cost a 160 MB dataset
     # and a 307 MB model download first.
     compare_specs: list[tuple[str, str]] = []
