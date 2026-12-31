@@ -68,6 +68,7 @@ def prediction_record(path: Path, prediction: Prediction, top: int = 1) -> Predi
 
 
 def positive_int(text: str) -> int:
+    """argparse type for --top: a whole number of at least 1."""
     value = int(text)
     if value < 1:
         raise argparse.ArgumentTypeError("harus 1 atau lebih")
@@ -111,6 +112,7 @@ def load_backend(mode: str) -> Backend:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Command line options; help texts are Indonesian like the app."""
     parser = argparse.ArgumentParser(description="Klasifikasikan berkas gambar dari terminal.")
     parser.add_argument(
         "images", nargs="+", type=Path, help="Berkas JPG, PNG, atau WEBP, atau folder berisi gambar."
@@ -129,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Classify every given file; exit status 1 if any file could not be read, else 0."""
     parser = build_parser()
     args = parser.parse_args(argv)
     paths = expand_paths(args.images)
