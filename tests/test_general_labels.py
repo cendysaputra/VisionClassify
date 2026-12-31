@@ -27,10 +27,12 @@ def test_every_label_appears_once_under_its_category() -> None:
 
 def test_label_names_are_tidy() -> None:
     for label in LABELS:
-        assert label.name_id == label.name_id.strip() and label.name_id
+        assert label.name_id, label
+        assert label.name_id == label.name_id.strip(), label.name_id
         assert label.name_id[0].isupper(), label.name_id
         assert label.name_en == label.name_en.strip() == label.name_en.lower()
-        assert "  " not in label.name_id and "  " not in label.name_en
+        assert "  " not in label.name_id, label.name_id
+        assert "  " not in label.name_en, label.name_en
     lower_ids = [label.name_id.lower() for label in LABELS]
     # label_by_id() maps names back to labels, so names must not differ only by case.
     assert len(lower_ids) == len(set(lower_ids))
