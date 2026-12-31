@@ -137,7 +137,7 @@ def main() -> None:
     scores = window_scores(backend, batch, int(top[0]))
     full = cell_map(scores)
     lo, hi = float(np.nanmin(full)), float(np.nanmax(full))
-    print("window map, P(%s) per cell:\n%s" % (names[0], np.round(full, 2)))
+    print(f"window map, P({names[0]}) per cell:\n{np.round(full, 2)}")
 
     small = np.asarray(center_square(raw).resize((32, 32), Image.Resampling.BILINEAR))
     # Show exactly what the model sees: undo the [-1, 1] scaling of classify.preprocess.
