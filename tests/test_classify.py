@@ -189,7 +189,7 @@ def test_softmax_normalizes_logits() -> None:
     probs = softmax(np.array([[2.0, 2.0, 2.0]]))
     assert probs.shape == (1, 3)
     assert np.allclose(probs, 1.0 / 3.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nilai yang tidak valid"):
         softmax(np.array([[np.nan, 0.0]]))
 
 
@@ -216,11 +216,11 @@ def test_average_probabilities_rejects_a_single_vector_shape() -> None:
 
 
 def test_class_probabilities_reject_bad_shapes_and_values() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Model mengembalikan bentuk"):
         class_probabilities(np.zeros(9))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Model mengembalikan bentuk"):
         class_probabilities(np.zeros((2, 10)))
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nilai yang tidak valid"):
         class_probabilities(np.full(10, np.nan))
 
 
@@ -376,7 +376,7 @@ def test_softmax_is_stable_and_works_per_row() -> None:
     assert np.allclose(probs.sum(axis=1), 1.0)
     assert probs[0, 0] > probs[0, 1] > probs[0, 2]
     assert np.allclose(probs[1], 1.0 / 3.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nilai yang tidak valid"):
         softmax(np.array([[np.inf, 0.0]]))
 
 
@@ -473,7 +473,7 @@ def test_class_probabilities_accept_a_single_batch_row() -> None:
     flat = np.linspace(0.0, 1.0, len(CLASS_NAMES))
     np.testing.assert_array_equal(class_probabilities(flat[np.newaxis, :]), flat)
     np.testing.assert_array_equal(class_probabilities(flat), flat)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Model mengembalikan bentuk"):
         class_probabilities(np.vstack([flat, flat]))
 
 
