@@ -74,7 +74,8 @@ def test_cifar_metrics_are_internally_consistent() -> None:
     policy = metrics["app_inference"]
     matrix = metrics["confusion_matrix"]
     total = metrics["test_images"]
-    assert len(matrix) == 10 and all(len(row) == 10 for row in matrix)
+    assert len(matrix) == 10
+    assert [len(row) for row in matrix] == [10] * 10
     assert sum(map(sum, matrix)) == total
     assert all(sum(row) == total // 10 for row in matrix)
     correct = sum(matrix[index][index] for index in range(10))
