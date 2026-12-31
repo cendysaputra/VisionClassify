@@ -43,7 +43,9 @@ start which workflow.
 ## Memory
 
 Streamlit Community Cloud gives the app about 1 GB. Decoding is capped at 1024 px (JPEG decodes
-at reduced scale directly), the General model is only downloaded when that mode is first used,
-and only one ONNX session is kept at a time. Results are cached per upload so a rerun does not
+at reduced scale directly, and a large PNG or WEBP is reduced right after decoding), the General
+model is only downloaded when that mode is first used, and a model nobody used for five minutes
+is released (`model_usage.IDLE_SECONDS`), so both sessions are only loaded together while
+visitors use both modes. Results are cached per upload so a rerun does not
 predict again, but each mode keeps at most the 64 most recent (`RESULT_CACHE_ENTRIES` in
 `app.py`), so the cache cannot grow with every image a shared server receives.
