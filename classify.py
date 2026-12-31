@@ -264,6 +264,7 @@ def class_probabilities(output: np.ndarray) -> np.ndarray:
 
 
 def top_indices(probabilities: np.ndarray, k: int = 3) -> list[int]:
+    """Indices of the k largest probabilities, largest first; empty for k <= 0."""
     probs = np.asarray(probabilities, dtype=np.float64).reshape(-1)
     if probs.size == 0 or k <= 0:
         return []
@@ -272,6 +273,7 @@ def top_indices(probabilities: np.ndarray, k: int = 3) -> list[int]:
 
 
 def summarize_prediction(output: np.ndarray) -> Prediction:
+    """Full ranking of the 10 classes, with low_confidence below LOW_CONFIDENCE_THRESHOLD."""
     probs = class_probabilities(output)
     ranking = tuple(
         RankedClass(CLASS_NAMES[index], float(probs[index]))
@@ -287,7 +289,10 @@ def summarize_prediction(output: np.ndarray) -> Prediction:
 
 
 class CifarBackend:
-    """ONNX CIFAR-10 backend."""
+    """The CIFAR-10 ONNX session; one instance is shared by every visitor of the server.
+
+    The lock serialises session.run, the same way general.GeneralBackend does.
+    """
 
     def __init__(self, session: OnnxSession):
         self._session = session
@@ -308,7 +313,11 @@ class CifarBackend:
 
 
 def load_cifar_backend(path: Path | None = None) -> CifarBackend:
-    """Load ONNX session."""
+    """Open the CIFAR-10 model on the CPU with at most 4 intra-op threads.
+
+    Raises FileNotFoundError before importing onnxruntime when the file is missing, so
+    the app can show which file to put back.
+    """
     source = model_path() if path is None else Path(path)
     if not source.is_file():
         raise FileNotFoundError(source)
