@@ -422,6 +422,18 @@ def test_cache_dir_follows_the_environment(tmp_path: Path, monkeypatch: pytest.M
     assert general.cache_dir().name == "VisionClassify"
 
 
+def test_vision_weights_cached_needs_a_file_of_the_full_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The app picks "loading" or "downloading 307 MB" from this; a partial file from an
+    # interrupted download must still say downloading.
+    _fake_weights(monkeypatch, tmp_path, payload=b"weights")
+    weights = tmp_path / general.VISION_FILENAME
+    assert not general.vision_weights_cached()
+    weights.write_bytes(b"weig")
+    assert not general.vision_weights_cached()
+    weights.write_bytes(b"weights")
+    assert general.vision_weights_cached()
+
+
 def test_download_failure_removes_the_partial_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     class _BrokenResponse(_FakeResponse):
         def read(self, size: int | None = -1) -> bytes:
