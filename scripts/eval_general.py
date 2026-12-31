@@ -1,4 +1,16 @@
-"""Evaluate General ONNX."""
+"""Measure General mode zero-shot on CIFAR-100 test images whose class is also a label.
+
+Not part of the Streamlit runtime; downloads the 307 MB CLIP model like the app:
+
+    python scripts/eval_general.py                  # print the three scores
+    python scripts/eval_general.py --write-results  # also update results/general_metrics.json
+
+Up to --per-class images of each of the 51 CIFAR-100 classes that match a label are
+scored against all 256 labels (Top 1 and Top 5) and against the 51 matching labels only.
+Image embeddings are computed once, so --compare can score other label packs on exactly
+the same images. The Verify General mode workflow runs this, and the README quotes the
+JSON it writes (AGENTS.md rule 6).
+"""
 
 from __future__ import annotations
 
