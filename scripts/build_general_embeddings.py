@@ -33,7 +33,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from general_labels import LABELS, NULL_PROMPTS, GeneralLabel, prompt_texts
+# The same a/an rule as the default prompts, so ensemble sentences never disagree with them.
+from general_labels import LABELS, NULL_PROMPTS, GeneralLabel, _article, prompt_texts
 
 # Same repository and revision as general.VISION_URL.
 _REVISION_URL = (
@@ -94,10 +95,6 @@ def _cache_file(env_name: str, url: str, filename: str, expected_sha256: str | N
     finally:
         temporary.unlink(missing_ok=True)
     return path
-
-
-def _article(name: str) -> str:
-    return "an" if name[:1].lower() in "aeiou" else "a"
 
 
 def row_sentences(label: GeneralLabel, templates: str) -> list[tuple[str, ...]]:
