@@ -31,16 +31,16 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from matplotlib.animation import FuncAnimation, PillowWriter  # noqa: E402
-from PIL import Image  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.animation import FuncAnimation, PillowWriter
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from classify import (  # noqa: E402
+from classify import (
     CLASS_NAMES,
     MODEL_INPUT_SIZE,
     center_square,
@@ -49,7 +49,7 @@ from classify import (  # noqa: E402
     preprocess,
     softmax,
 )
-from eval_cifar_test import load_test  # noqa: E402
+from eval_cifar_test import load_test
 
 INK, INK2, MUTED, GRID = "#191919", "#666666", "#bdbdbd", "#e6e6e6"
 ACCENT = "#257de0"
