@@ -277,6 +277,22 @@ def test_main_write_results_draws_the_confusion_matrix(
         assert image.size == (108 + 10 * 86 + 20, 78 + 10 * 86 + 36)
 
 
+def test_main_titles_the_confusion_matrix_with_the_policy_it_shows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drawn: list[str] = []
+    real = evaluator.save_confusion_png
+
+    def spy(matrix: list[list[int]], path: Path, policy: str) -> None:
+        drawn.append(policy)
+        real(matrix, path, policy)
+
+    monkeypatch.setattr(evaluator, "save_confusion_png", spy)
+    # Without the app's policy in the run, the first policy given is recorded and drawn.
+    _run_main(tmp_path, monkeypatch, "--write-results", "--policies", "flip")
+    assert drawn == ["flip"]
+
+
 def _write_train_run(tmp_path: Path, model_sha256: str) -> None:
     provenance = tmp_path / "results" / "provenance"
     provenance.mkdir(parents=True)

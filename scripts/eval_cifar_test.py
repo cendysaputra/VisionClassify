@@ -146,7 +146,8 @@ def per_class(matrix: list[list[int]]) -> dict[str, float]:
     return scores
 
 
-def save_confusion_png(matrix: list[list[int]], path: Path) -> None:
+def save_confusion_png(matrix: list[list[int]], path: Path, policy: str) -> None:
+    """Draw the confusion matrix of `policy` as the PNG the README shows."""
     cell = 86
     left = 108
     top = 78
@@ -155,7 +156,7 @@ def save_confusion_png(matrix: list[list[int]], path: Path) -> None:
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
     font = ImageFont.load_default()
-    draw.text((16, 16), f"CIFAR-10 test confusion matrix ({TTA_POLICY})", fill="black", font=font)
+    draw.text((16, 16), f"CIFAR-10 test confusion matrix ({policy})", fill="black", font=font)
     draw.text((16, 36), "rows = true class, columns = predicted class, counts out of 1000", fill="black", font=font)
     peak = max(max(row) for row in matrix)
     for index, name in enumerate(CLASS_NAMES):
@@ -268,7 +269,7 @@ def main() -> None:
     metrics_path = results / "metrics.json"
     metrics_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     (results / "model_sha256.txt").write_text(f"{digest}  {path.name}\n", encoding="utf-8")
-    save_confusion_png(matrices[app_policy], results / "confusion_matrix_tta.png")
+    save_confusion_png(matrices[app_policy], results / "confusion_matrix_tta.png", app_policy)
     print(f"wrote {metrics_path}")
     print(f"wrote {results / 'model_sha256.txt'}")
     print(f"wrote {results / 'confusion_matrix_tta.png'}")
