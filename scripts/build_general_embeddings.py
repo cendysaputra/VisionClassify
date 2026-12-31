@@ -26,6 +26,7 @@ import os
 import sys
 import urllib.request
 from pathlib import Path
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -108,7 +109,24 @@ def row_sentences(label: GeneralLabel, templates: str) -> list[tuple[str, ...]]:
     return [tuple(t.format(a=article, name=label.name_en) for t in ENSEMBLE_TEMPLATES)]
 
 
-def _encode(tokenizer: object, prompts: list[str]) -> np.ndarray:
+class _Encoding(Protocol):
+    @property
+    def ids(self) -> list[int]: ...
+
+
+class TextSession(Protocol):
+    """The part of onnxruntime.InferenceSession this script uses."""
+
+    def run(self, output_names: list[str], input_feed: dict[str, np.ndarray], /) -> list[Any]: ...
+
+
+class TextTokenizer(Protocol):
+    """The part of tokenizers.Tokenizer this script uses, so tests can pass a fake."""
+
+    def encode(self, sequence: str, /) -> _Encoding: ...
+
+
+def _encode(tokenizer: TextTokenizer, prompts: list[str]) -> np.ndarray:
     rows = []
     for prompt in prompts:
         ids = tokenizer.encode(prompt).ids
@@ -125,7 +143,7 @@ def _unit(vectors: np.ndarray) -> np.ndarray:
     return vectors / norms
 
 
-def _embed(session: object, tokenizer: object, prompts: list[str], batch: int = 64) -> np.ndarray:
+def _embed(session: TextSession, tokenizer: TextTokenizer, prompts: list[str], batch: int = 64) -> np.ndarray:
     parts = []
     for start in range(0, len(prompts), batch):
         ids = _encode(tokenizer, prompts[start : start + batch])
