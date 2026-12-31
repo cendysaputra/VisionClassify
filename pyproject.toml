@@ -11,7 +11,11 @@ line-length = 120
 # unrelated ValueError, and asserts stay one fact each so a failure names the fact.
 # C4 and FURB: simpler built-ins (dict.fromkeys, re.MULTILINE, `or`) over hand-written forms.
 # SIM: contextlib.suppress and similar over hand-written control flow.
-select = ["E", "F", "W", "B", "UP", "I", "PT", "C4", "FURB", "SIM"]
+# RUF: unused noqa comments, redundant int(round()), unescaped regex in pytest.raises.
+select = ["E", "F", "W", "B", "UP", "I", "PT", "C4", "FURB", "SIM", "RUF"]
+# The app writes "224×224" with a real multiplication sign on purpose; it is
+# Indonesian user text, not a mistyped x.
+ignore = ["RUF001"]
 
 [tool.ruff.lint.per-file-ignores]
 # Scripts put the repository root on sys.path before importing app modules.
@@ -20,7 +24,7 @@ select = ["E", "F", "W", "B", "UP", "I", "PT", "C4", "FURB", "SIM"]
 # Editing this retriggers the Train CIFAR-10 model workflow (see its `paths`), which
 # commits a retrained model; that is the owner's decision (CONTRIBUTING.md). Clean it
 # up together with the next change that has to touch it anyway.
-"scripts/train_cifar10_dinov2.py" = ["E402", "I001", "UP017"]
+"scripts/train_cifar10_dinov2.py" = ["E402", "I001", "UP017", "RUF046", "RUF100"]
 
 [tool.mypy]
 python_version = "3.11"
