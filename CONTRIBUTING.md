@@ -32,8 +32,9 @@ checks real photos in General mode. CI runs it in the **Verify General mode** wo
 - Accuracy numbers in the README come only from `results/*.json`, which the verify workflows
   write. `tests/test_results.py` fails if the two disagree.
 - Some facts live in more than one file: the table of workflows below, the Python version,
-  the numpy/onnxruntime/pillow pins repeated in workflow `pip install` lines, and the README's
-  upload limit, label count and command line examples. `tests/test_repo_consistency.py` fails
+  the numpy/onnxruntime/pillow pins repeated in workflow `pip install` lines (except
+  `train-cifar10.yml`, which keeps the versions that built the shipped model), and the
+  README's upload limit, label count and command line examples. `tests/test_repo_consistency.py` fails
   when one copy changes without the others.
 - App text shown to users is Indonesian (rule 16).
 
