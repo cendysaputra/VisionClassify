@@ -83,17 +83,27 @@ def classify_upload_general(
 
 @st.cache_resource
 def get_model() -> CifarBackend:
+    """The CIFAR-10 session, loaded once per server and shared by every visitor."""
     return load_cifar_backend()
 
 
 @st.cache_resource(show_spinner=False)
 def get_general_backend() -> GeneralLike:
+    """The General mode backend, shared like get_model().
+
+    general is imported here so CIFAR-10 visitors never load the CLIP code or label list.
+    """
     import general
 
     return general.load_backend()
 
 
 def selected_mode() -> str:
+    """The chosen mode, falling back to CIFAR-10 for anything unexpected.
+
+    A list (what segmented_control returns in multi-select mode) or any value other than
+    the two modes is handled defensively, so a change in Streamlit cannot crash the page.
+    """
     raw = st.segmented_control(
         "Mode klasifikasi",
         options=[MODE_CIFAR, MODE_UMUM],
