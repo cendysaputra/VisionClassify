@@ -323,8 +323,11 @@ def test_main_refuses_the_fixed_test_backend(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
-    images = np.zeros((1, 32, 32, 3), dtype=np.uint8)
-    monkeypatch.setattr(evaluator, "load_overlapping_test", lambda root, per_class: (images, np.zeros(1), [0]))
+
+    def no_dataset(*args: object, **kwargs: object) -> Never:
+        raise AssertionError("the dataset must not be downloaded for a fixed backend")
+
+    monkeypatch.setattr(evaluator, "load_overlapping_test", no_dataset)
     monkeypatch.setattr(sys, "argv", ["eval_general.py", "--write-results"])
     with pytest.raises(SystemExit):
         evaluator.main()

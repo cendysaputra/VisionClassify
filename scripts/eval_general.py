@@ -186,12 +186,12 @@ def main() -> None:
             parser.error(f"--compare entry must be NAME=PATH, got {spec!r}")
         compare_specs.append((name, raw_path))
 
-    images, targets, subset_indices = load_overlapping_test(Path(args.data_dir), args.per_class)
     backend = general.load_backend()
     if not isinstance(backend, general.GeneralBackend):
         # GENERAL_MODEL_MOCK swaps in a fixed answer for the app tests; scoring it would
-        # record made-up accuracy, so refuse instead of failing on a missing attribute.
+        # record made-up accuracy, so refuse before the dataset is downloaded.
         parser.error("GENERAL_MODEL_MOCK is set; unset it to evaluate the real CLIP model")
+    images, targets, subset_indices = load_overlapping_test(Path(args.data_dir), args.per_class)
     if args.embeddings:
         pack = general.load_embedding_pack(Path(args.embeddings))
         prompts = general._unit_rows(pack["embeddings"])
