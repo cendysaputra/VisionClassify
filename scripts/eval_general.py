@@ -74,6 +74,11 @@ def ensure_cifar100(root: Path) -> Path:
     with tarfile.open(archive) as tar:
         # The "data" filter refuses absolute paths, ".." and links that leave root.
         tar.extractall(root, filter="data")
+    for member in ("test", "meta"):
+        # A wrong archive that still matches the MD5 is unlikely, but a missing file
+        # should fail here with its name rather than later as a pickle error.
+        if not (folder / member).is_file():
+            raise FileNotFoundError(folder / member)
     return folder
 
 

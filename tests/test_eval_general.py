@@ -372,3 +372,17 @@ def test_main_rejects_arguments_that_cannot_work_before_loading_anything(
     with pytest.raises(SystemExit):
         evaluator.main()
     assert message in capsys.readouterr().err
+
+
+def test_ensure_cifar100_reports_an_archive_without_the_test_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = tmp_path / "cifar-100-python.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        info = tarfile.TarInfo("cifar-100-python/meta")
+        info.size = 4
+        tar.addfile(info, io.BytesIO(b"meta"))
+    monkeypatch.setattr(evaluator, "CIFAR100_MD5", evaluator._md5(archive))
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    with pytest.raises(FileNotFoundError, match="test"):
+        evaluator.ensure_cifar100(tmp_path)
