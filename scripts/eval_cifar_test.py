@@ -46,6 +46,7 @@ CIFAR_MD5 = "c58f30108f718f92721af3b95e74349a"
 
 
 def ensure_test_batch(root: Path) -> Path:
+    """Path of test_batch under root, downloading and extracting the checked archive if needed."""
     folder = root / "cifar-10-batches-py"
     test_batch = folder / "test_batch"
     if test_batch.is_file():
@@ -68,6 +69,7 @@ def ensure_test_batch(root: Path) -> Path:
 
 
 def load_test(root: Path) -> tuple[np.ndarray, np.ndarray]:
+    """The 10,000 test images as (N, 32, 32, 3) uint8 and their labels; never the training batches."""
     with ensure_test_batch(root).open("rb") as handle:
         entry = pickle.load(handle, encoding="bytes")
     images = entry[b"data"].reshape(-1, 3, 32, 32).transpose(0, 2, 3, 1)
@@ -78,6 +80,7 @@ def load_test(root: Path) -> tuple[np.ndarray, np.ndarray]:
 
 
 def file_digest(path: Path, algorithm: str) -> str:
+    """Hex digest of a file read in 1 MB chunks, so the 160 MB archive is never held in memory."""
     digest = hashlib.new(algorithm)
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
@@ -86,11 +89,12 @@ def file_digest(path: Path, algorithm: str) -> str:
 
 
 def sha256(path: Path) -> str:
+    """SHA-256 of the model file, as recorded in results/model_sha256.txt."""
     return file_digest(path, "sha256")
 
 
 def preprocess_batch(images_uint8: np.ndarray) -> np.ndarray:
-    """Resize normalize batch."""
+    """The app's preprocessing for a batch of 32x32 test images (see classify.preprocess)."""
     batch = np.empty((len(images_uint8), 3, MODEL_INPUT_SIZE, MODEL_INPUT_SIZE), dtype=np.float32)
     for index, raw in enumerate(images_uint8):
         resized = Image.fromarray(raw).resize(
@@ -133,12 +137,14 @@ def predict(
 
 
 def confusion(labels: np.ndarray, predicted: np.ndarray) -> list[list[int]]:
+    """10x10 counts, rows = true class, columns = predicted class."""
     matrix = np.zeros((10, 10), dtype=np.int64)
     np.add.at(matrix, (labels, predicted), 1)
     return matrix.tolist()
 
 
 def per_class(matrix: list[list[int]]) -> dict[str, float]:
+    """Recall of each class: correct predictions over its test images."""
     scores = {}
     for index, name in enumerate(CLASS_NAMES):
         total = sum(matrix[index])
