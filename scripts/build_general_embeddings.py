@@ -32,7 +32,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from general_labels import LABELS, NULL_PROMPTS, GeneralLabel, prompt_texts  # noqa: E402
+from general_labels import LABELS, NULL_PROMPTS, GeneralLabel, prompt_texts
 
 # Same repository and revision as general.VISION_URL.
 _REVISION_URL = (
