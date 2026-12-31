@@ -22,3 +22,31 @@ def test_the_active_model_is_never_released() -> None:
     usage = ModelUsage()
     usage.mark("CIFAR-10", now=0.0)
     assert usage.idle("CIFAR-10", now=10 * IDLE_SECONDS) == []
+
+
+def test_a_model_is_kept_until_the_idle_time_has_fully_passed() -> None:
+    usage = ModelUsage()
+    usage.mark("Umum", now=0.0)
+    assert usage.idle("CIFAR-10", now=IDLE_SECONDS - 0.001) == []
+    assert usage.idle("CIFAR-10", now=IDLE_SECONDS) == ["Umum"]
+
+
+def test_using_a_model_again_restarts_its_idle_time() -> None:
+    usage = ModelUsage()
+    usage.mark("Umum", now=0.0)
+    usage.mark("Umum", now=IDLE_SECONDS - 1)
+    assert usage.idle("CIFAR-10", now=IDLE_SECONDS) == []
+
+
+def test_an_explicit_idle_time_overrides_the_default() -> None:
+    usage = ModelUsage()
+    usage.mark("Umum", now=0.0)
+    assert usage.idle("CIFAR-10", now=5.0, idle_seconds=5.0) == ["Umum"]
+
+
+def test_a_released_model_is_tracked_again_once_used() -> None:
+    usage = ModelUsage()
+    usage.mark("Umum", now=0.0)
+    assert usage.idle("CIFAR-10", now=IDLE_SECONDS) == ["Umum"]
+    usage.mark("Umum", now=IDLE_SECONDS + 1)
+    assert usage.idle("CIFAR-10", now=2 * IDLE_SECONDS + 1) == ["Umum"]
