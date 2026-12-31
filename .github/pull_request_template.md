@@ -6,7 +6,7 @@ After:
 
 ## Checks
 
-- [ ] `pytest` and `ruff check .` pass locally
+- [ ] `pytest --cov`, `ruff check .` and `mypy` pass locally (CI runs all three)
 - [ ] README numbers still match `results/*.json` (only verify workflows change them)
 - [ ] App text shown to users is in Indonesian
 
