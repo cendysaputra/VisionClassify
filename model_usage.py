@@ -23,6 +23,7 @@ class ModelUsage:
         self._lock = threading.Lock()
 
     def mark(self, kind: str, now: float) -> None:
+        """Record that a visitor used `kind` at `now` (time.monotonic(), not wall time)."""
         with self._lock:
             self._last_used[kind] = now
 
