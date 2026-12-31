@@ -40,6 +40,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from eval_cifar_test import load_test
+
 from classify import (
     CLASS_NAMES,
     MODEL_INPUT_SIZE,
@@ -49,7 +51,6 @@ from classify import (
     preprocess,
     softmax,
 )
-from eval_cifar_test import load_test
 
 INK, INK2, MUTED, GRID = "#191919", "#666666", "#bdbdbd", "#e6e6e6"
 ACCENT = "#257de0"
