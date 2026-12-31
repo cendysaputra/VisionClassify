@@ -129,10 +129,6 @@ def release_other_model(active: str) -> None:
         gc.collect()
 
 
-def remember_model(active: str) -> None:
-    st.session_state["loaded_model_kind"] = active
-
-
 def render_prediction(
     preview: Image.Image,
     prediction: Prediction,
@@ -219,8 +215,6 @@ if mode == MODE_CIFAR:
         )
     except Exception:
         st.error("Model tidak dapat dimuat. Muat ulang halaman, lalu coba lagi.")
-    else:
-        remember_model(MODE_CIFAR)
     if model is not None:
         uploaded_file = upload_widget()
     if uploaded_file is not None and model is not None:
@@ -271,8 +265,6 @@ else:
         st.error(str(exc))
     except Exception:
         st.error("Model umum tidak dapat dimuat. Muat ulang halaman, lalu coba lagi.")
-    else:
-        remember_model(MODE_UMUM)
     if backend is not None:
         uploaded_file = upload_widget()
     if uploaded_file is not None and backend is not None:

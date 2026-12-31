@@ -151,12 +151,10 @@ def test_umum_invalid_upload_is_rejected(monkeypatch: pytest.MonkeyPatch) -> Non
 def test_switching_back_to_cifar_shows_the_cifar_page(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _umum_app(monkeypatch, "sure")
     try:
-        assert app.session_state["loaded_model_kind"] == "Umum"
         app.segmented_control[0].set_value("CIFAR-10")
         app.run()
 
         assert not app.exception
-        assert app.session_state["loaded_model_kind"] == "CIFAR-10"
         footer = " ".join(block.value for block in app.markdown)
         assert all(name in footer for name in CLASS_NAMES)
         app.file_uploader[0].upload("objek.png", _png_bytes(), "image/png")
@@ -238,12 +236,10 @@ def test_switching_to_umum_shows_the_general_uploader(monkeypatch: pytest.Monkey
     st.cache_resource.clear()
     try:
         app = _app()
-        assert app.session_state["loaded_model_kind"] == "CIFAR-10"
         app.segmented_control[0].set_value("Umum")
         app.run()
 
         assert not app.exception
-        assert app.session_state["loaded_model_kind"] == "Umum"
         assert app.file_uploader
     finally:
         st.cache_resource.clear()
@@ -256,7 +252,6 @@ def test_umum_model_failure_shows_its_message_instead_of_an_uploader(monkeypatch
         assert app.error
         assert "tidak dikenal" in app.error[0].value
         assert not app.file_uploader
-        assert "loaded_model_kind" not in app.session_state
     finally:
         st.cache_resource.clear()
 
@@ -376,7 +371,6 @@ def test_unexpected_umum_load_error_shows_a_retry_message(monkeypatch: pytest.Mo
         assert "Muat ulang halaman" in app.error[0].value
         assert "meledak" not in app.error[0].value
         assert not app.file_uploader
-        assert "loaded_model_kind" not in app.session_state
     finally:
         st.cache_resource.clear()
 
@@ -390,7 +384,6 @@ def test_umum_mode_with_cached_weights_shows_the_uploader(monkeypatch: pytest.Mo
         assert not app.exception
         assert not app.error
         assert app.file_uploader
-        assert app.session_state["loaded_model_kind"] == "Umum"
     finally:
         st.cache_resource.clear()
 
