@@ -50,6 +50,7 @@ CATEGORY_EN = {
 
 
 def _md5(path: Path) -> str:
+    """MD5 of the downloaded archive, compared with the published CIFAR100_MD5."""
     digest = hashlib.md5()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
@@ -58,6 +59,7 @@ def _md5(path: Path) -> str:
 
 
 def ensure_cifar100(root: Path) -> Path:
+    """The extracted cifar-100-python folder, downloading and checking the archive if needed."""
     folder = root / "cifar-100-python"
     if (folder / "test").is_file() and (folder / "meta").is_file():
         return folder
@@ -83,7 +85,12 @@ def ensure_cifar100(root: Path) -> Path:
 
 
 def load_overlapping_test(root: Path, per_class: int) -> tuple[np.ndarray, np.ndarray, list[int]]:
-    """Load overlapping classes."""
+    """CIFAR-100 test images whose fine class name is also a label key.
+
+    Returns the images, their label indices, and the sorted indices of those labels
+    (the 51-label subset). The first per_class images of each class are kept, in file
+    order, so every run scores the same images.
+    """
     folder = ensure_cifar100(root)
     with (folder / "meta").open("rb") as handle:
         meta = pickle.load(handle, encoding="bytes")
