@@ -51,9 +51,9 @@ def test_workflow_installs_use_the_pinned_requirement_versions() -> None:
 def _workflow_paths(workflow: Path) -> tuple[str, set[str]]:
     """Workflow name and its push `paths`, without the workflow file itself."""
     text = workflow.read_text(encoding="utf-8")
-    name = re.search(r"^name: (.+)$", text, re.M)
+    name = re.search(r"^name: (.+)$", text, re.MULTILINE)
     assert name is not None
-    block = re.search(r"^    paths:\n((?:      - .+\n)+)", text, re.M)
+    block = re.search(r"^    paths:\n((?:      - .+\n)+)", text, re.MULTILINE)
     paths = set() if block is None else {line.split("- ", 1)[1].strip() for line in block.group(1).splitlines()}
     paths.discard(f".github/workflows/{workflow.name}")
     return name.group(1).strip(), paths
@@ -101,7 +101,7 @@ def test_every_python_version_setting_agrees_with_runtime_txt() -> None:
 
 def test_readme_upload_limit_matches_the_streamlit_config() -> None:
     config = _read(".streamlit/config.toml")
-    limit = re.search(r"^maxUploadSize = (\d+)$", config, re.M)
+    limit = re.search(r"^maxUploadSize = (\d+)$", config, re.MULTILINE)
     assert limit is not None
     assert f"The upload limit ({limit.group(1)} MB)" in _read("README.md")
 
