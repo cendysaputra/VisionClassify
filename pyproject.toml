@@ -24,9 +24,9 @@ select = ["E", "F", "W", "B", "UP", "I", "PT", "C4", "FURB"]
 [tool.mypy]
 python_version = "3.11"
 # The app, the command line tool, the ViT-Small training script (no workflow
-# runs it), the label embedding builder, both evaluation scripts and the tests.
-# The DINOv2 training script and the GIF script are left out until their type
-# errors are fixed.
+# runs it), the label embedding builder, both evaluation scripts, the README GIF
+# script and the tests. The DINOv2 training script is left out: editing it
+# retrains the model (see ruff's note above).
 files = [
     "app.py",
     "ui.py",
@@ -39,6 +39,7 @@ files = [
     "scripts/build_general_embeddings.py",
     "scripts/eval_cifar_test.py",
     "scripts/eval_general.py",
+    "scripts/make_process_gif.py",
     "tests",
 ]
 # Tests import the scripts by module name after putting scripts/ on sys.path.
@@ -55,14 +56,14 @@ module = ["onnxruntime", "onnxruntime.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# The training and evaluation scripts the tests import: read their types, but
-# report nothing inside them (see the note on `files`).
-module = ["train_cifar10_dinov2", "make_process_gif"]
+# The DINOv2 training script, which the tests import: read its types, but
+# report nothing inside it (see the note on `files`).
+module = ["train_cifar10_dinov2"]
 follow_imports = "silent"
 
 [[tool.mypy.overrides]]
-# Training-only packages the scripts import; not installed for the unit tests.
-module = ["torch", "torch.*", "transformers", "transformers.*", "tokenizers"]
+# Training and figure packages the scripts import; not installed for the unit tests.
+module = ["torch", "torch.*", "transformers", "transformers.*", "tokenizers", "matplotlib", "matplotlib.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
