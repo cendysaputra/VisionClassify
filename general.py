@@ -270,6 +270,11 @@ def preprocess_general(image: Image.Image) -> np.ndarray:
 
 
 def load_embedding_pack(path: Path | None = None) -> dict[str, np.ndarray]:
+    """Read and validate a label pack: every label covered, shapes right, no pickles.
+
+    The pack's label keys must equal general_labels.LABELS in order, so a pack built for
+    another label list is refused instead of naming photos with the wrong labels.
+    """
     source = embeddings_path() if path is None else Path(path)
     if not source.is_file():
         raise GeneralModelError("Berkas label mode Umum tidak ditemukan.")
@@ -343,6 +348,7 @@ class _FixedBackend:
 
 
 def _mock_backend(kind: str) -> _FixedBackend:
+    """'sure' or 'unsure' fixed answers, so app tests cover both result cards."""
     if kind == "unsure":
         ranking = (
             RankedClass("Komputer", 0.08),
@@ -365,6 +371,7 @@ def _mock_backend(kind: str) -> _FixedBackend:
 
 
 def load_backend() -> GeneralBackend | _FixedBackend:
+    """The General mode backend, or a fixed one when GENERAL_MODEL_MOCK is set (tests only)."""
     mock = os.environ.get("GENERAL_MODEL_MOCK")
     if mock:
         return _mock_backend(mock)
@@ -395,6 +402,7 @@ def load_backend() -> GeneralBackend | _FixedBackend:
 
 
 def english_name(name_id: str) -> str | None:
+    """English name shown under an Indonesian label in the result card, if the label exists."""
     label = label_by_id(name_id)
     if label is None:
         return None
