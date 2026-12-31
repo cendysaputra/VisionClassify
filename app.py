@@ -44,6 +44,7 @@ st.set_page_config(
 
 
 def load_css(path: Path) -> None:
+    """Inject style.css; the page works without it, only less styled."""
     if not path.is_file():
         return
     css = path.read_text(encoding="utf-8")
@@ -161,6 +162,11 @@ def render_prediction(
     english: str | None,
     all_scores: bool,
 ) -> None:
+    """Preview on the left, result card and the top `top_n` bars on the right.
+
+    `all_scores` adds an expander with every class, which only makes sense for the 10
+    CIFAR-10 classes, not for 256 General labels.
+    """
     card = result_card_html(headline, prediction.confidence, english, unsure_html)
     bars = ranking_html(heading, prediction.ranking[:top_n])
 
@@ -178,6 +184,7 @@ def render_prediction(
 
 
 def render_footer(class_line: str) -> None:
+    """Footer line; `class_line` is inserted as HTML, so callers escape what they pass."""
     st.divider()
     st.markdown(
         f"""
