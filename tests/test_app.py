@@ -167,10 +167,25 @@ def test_switching_back_to_cifar_shows_the_cifar_page(monkeypatch: pytest.Monkey
         st.cache_resource.clear()
 
 
+def _count_general_loads(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    import general
+
+    loads: list[int] = []
+    real = general.load_backend
+
+    def counting() -> general.GeneralBackend | general._FixedBackend:
+        loads.append(1)
+        return real()
+
+    monkeypatch.setattr(general, "load_backend", counting)
+    return loads
+
+
 def test_a_model_nobody_uses_any_more_is_released(monkeypatch: pytest.MonkeyPatch) -> None:
     import model_usage
 
     monkeypatch.setattr(model_usage, "IDLE_SECONDS", 0.0)
+    loads = _count_general_loads(monkeypatch)
     app = _umum_app(monkeypatch, "sure")
     try:
         app.segmented_control[0].set_value("CIFAR-10")
@@ -179,8 +194,26 @@ def test_a_model_nobody_uses_any_more_is_released(monkeypatch: pytest.MonkeyPatc
         app.run()
 
         assert not app.exception
-        assert app.session_state["loaded_model_kind"] == "Umum"
         assert app.file_uploader
+        # Released while nobody used it, so coming back loads it again.
+        assert len(loads) == 2
+    finally:
+        st.cache_resource.clear()
+
+
+def test_a_model_used_recently_stays_loaded_across_a_mode_switch(monkeypatch: pytest.MonkeyPatch) -> None:
+    loads = _count_general_loads(monkeypatch)
+    app = _umum_app(monkeypatch, "sure")
+    try:
+        app.segmented_control[0].set_value("CIFAR-10")
+        app.run()
+        app.segmented_control[0].set_value("Umum")
+        app.run()
+
+        assert not app.exception
+        assert app.file_uploader
+        # Other visitors may still use it, so a quick switch back reuses the loaded model.
+        assert len(loads) == 1
     finally:
         st.cache_resource.clear()
 
