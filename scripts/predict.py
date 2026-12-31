@@ -11,7 +11,7 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, TypedDict
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -38,7 +38,22 @@ def format_prediction(path: Path, prediction: Prediction, top: int = 1) -> str:
     return line
 
 
-def prediction_record(path: Path, prediction: Prediction, top: int = 1) -> dict:
+class RankedRecord(TypedDict):
+    label: str
+    probability: float
+
+
+class PredictionRecord(TypedDict):
+    """One --json entry; the keys are what scripts reading the output rely on."""
+
+    file: str
+    label: str
+    probability: float
+    low_confidence: bool
+    top: list[RankedRecord]
+
+
+def prediction_record(path: Path, prediction: Prediction, top: int = 1) -> PredictionRecord:
     """JSON-ready record with the same fields the app shows."""
     return {
         "file": str(path),
@@ -121,7 +136,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Checked before loading a model, which can mean a 307 MB download in umum mode.
         parser.error("tidak ada berkas JPG, PNG, atau WEBP yang ditemukan")
     backend = load_backend(args.mode)
-    records = []
+    records: list[PredictionRecord] = []
     failed = 0
     for path in paths:
         try:
