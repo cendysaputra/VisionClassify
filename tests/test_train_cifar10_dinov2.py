@@ -22,11 +22,11 @@ def test_shard_slice_partitions_total_without_gaps_or_overlap() -> None:
 
 
 def test_shard_slice_rejects_invalid_arguments() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid shard -1/4"):
         trainer.shard_slice(100, -1, 4)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid shard 4/4"):
         trainer.shard_slice(100, 4, 4)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid shard 0/0"):
         trainer.shard_slice(100, 0, 0)
 
 
