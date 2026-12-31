@@ -177,6 +177,14 @@ def main() -> None:
     args = parser.parse_args()
     if args.embeddings and args.write_results:
         parser.error("--write-results only records the committed embedding pack")
+    # Checked before anything is downloaded, so a typo does not cost a 160 MB dataset
+    # and a 307 MB model download first.
+    compare_specs: list[tuple[str, str]] = []
+    for spec in args.compare or ():
+        name, sep, raw_path = spec.partition("=")
+        if not sep or not name or not raw_path:
+            parser.error(f"--compare entry must be NAME=PATH, got {spec!r}")
+        compare_specs.append((name, raw_path))
 
     images, targets, subset_indices = load_overlapping_test(Path(args.data_dir), args.per_class)
     backend = general.load_backend()
@@ -194,11 +202,8 @@ def main() -> None:
         label_index = backend.prompt_labels
 
     compare_packs: list[tuple[str, np.ndarray, np.ndarray]] = []
-    if args.compare:
-        for spec in args.compare:
-            if "=" not in spec:
-                parser.error(f"--compare entry must be NAME=PATH, got {spec!r}")
-            name, raw_path = spec.split("=", 1)
+    if compare_specs:
+        for name, raw_path in compare_specs:
             other = general.load_embedding_pack(Path(raw_path))
             compare_packs.append(
                 (name, general._unit_rows(other["embeddings"]), other["label_index"])

@@ -329,3 +329,18 @@ def test_main_refuses_the_fixed_test_backend(
     with pytest.raises(SystemExit):
         evaluator.main()
     assert "GENERAL_MODEL_MOCK" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("spec", ["tanpa_nama.npz", "=pack.npz", "nama="])
+def test_main_rejects_a_bad_compare_entry_before_loading_anything(
+    spec: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def must_not_run(*args: object, **kwargs: object) -> Never:
+        raise AssertionError("must fail before loading data or the model")
+
+    monkeypatch.setattr(evaluator, "load_overlapping_test", must_not_run)
+    monkeypatch.setattr(evaluator.general, "load_backend", must_not_run)
+    monkeypatch.setattr(sys, "argv", ["eval_general.py", "--compare", spec])
+    with pytest.raises(SystemExit):
+        evaluator.main()
+    assert "--compare entry must be NAME=PATH" in capsys.readouterr().err
