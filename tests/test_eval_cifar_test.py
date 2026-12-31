@@ -146,6 +146,34 @@ def test_load_test_extracts_a_verified_archive(tmp_path: Path, monkeypatch: pyte
     assert labels[:12].tolist() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]
 
 
+def test_ensure_test_batch_downloads_a_missing_archive_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = _archive(tmp_path / "source.tar.gz", {"cifar-10-batches-py/test_batch": _test_batch_bytes(10)})
+    calls: list[tuple[str, Path]] = []
+
+    def fake_download(url: str, dest: Path) -> None:
+        calls.append((url, Path(dest)))
+        Path(dest).write_bytes(source.read_bytes())
+
+    root = tmp_path / "data"
+    monkeypatch.setattr(evaluator, "CIFAR_MD5", evaluator.file_digest(source, "md5"))
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", fake_download)
+    assert evaluator.ensure_test_batch(root) == root / "cifar-10-batches-py" / "test_batch"
+    assert calls == [(evaluator.CIFAR_URL, root / "cifar-10-python.tar.gz")]
+    # The extracted batch is reused, so a second run does not download again.
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    evaluator.ensure_test_batch(root)
+
+
+def test_ensure_test_batch_reports_an_archive_without_the_test_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = _archive(tmp_path / "cifar-10-python.tar.gz", {"cifar-10-batches-py/data_batch_1": b"latih"})
+    monkeypatch.setattr(evaluator, "CIFAR_MD5", evaluator.file_digest(archive, "md5"))
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    with pytest.raises(FileNotFoundError, match="test_batch"):
+        evaluator.ensure_test_batch(tmp_path)
+
+
 def test_load_test_rejects_a_batch_of_the_wrong_size(tmp_path: Path) -> None:
     folder = tmp_path / "cifar-10-batches-py"
     folder.mkdir()
