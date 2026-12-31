@@ -1,4 +1,10 @@
-"""CLIP general classifier."""
+"""General mode: zero-shot labels for everyday photos with CLIP ViT-L/14.
+
+The image encoder (INT8 ONNX, 307 MB) is downloaded once and checked by SHA-256; the
+256 labels are precomputed text embeddings in data/general_label_embeddings.npz, built
+by scripts/build_general_embeddings.py. A photo gets the label whose prompt is closest,
+and is marked unsure when it is barely closer to a label than to the null prompts.
+"""
 
 from __future__ import annotations
 
@@ -41,7 +47,7 @@ _DOWNLOAD_CHUNK = 1024 * 1024
 
 
 class GeneralModelError(RuntimeError):
-    """General model error."""
+    """A General mode failure; the message is Indonesian and shown to the user as is."""
 
 
 def embeddings_path() -> Path:
@@ -127,7 +133,12 @@ def _remember_verified(path: Path) -> None:
 
 
 def ensure_vision_model() -> Path:
-    """Verify cached weights."""
+    """Path of verified CLIP weights, downloading them first when missing or wrong.
+
+    The download goes to a per-process .part file and only replaces the cached file after
+    its SHA-256 matches, so a cut connection or a second server process never leaves a
+    half-written model where the app would load it.
+    """
     path = vision_model_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file() and _recently_verified(path):
