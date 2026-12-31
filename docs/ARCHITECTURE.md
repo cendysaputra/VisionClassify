@@ -24,6 +24,17 @@ upload or file ──► classify.load_image ──► CIFAR 10 mode: classify.C
 | `general_labels.py` | The 256 labels with Indonesian names, English names and prompts. |
 | `scripts/predict.py` | Command line front end over the same backends. |
 
+The other scripts are not part of the app; the workflows run them.
+
+| Script | Does |
+| --- | --- |
+| `scripts/eval_cifar_test.py` | Measures the CIFAR 10 model on the 10,000 test images and writes `results/metrics.json`. |
+| `scripts/eval_general.py` | Measures General mode on CIFAR 100 images whose class is a label and writes `results/general_*.json`. |
+| `scripts/build_general_embeddings.py` | Builds `data/general_label_embeddings.npz` from the prompts in `general_labels.py`. |
+| `scripts/make_process_gif.py` | Draws `docs/process.gif` for the README from one test image. |
+| `scripts/train_cifar10_dinov2.py` | Trains the shipped CIFAR 10 model on DINOv2 features (owner only, see CONTRIBUTING.md). |
+| `scripts/train_cifar10.py` | Older ViT-Small fine-tuning script; no workflow runs it. |
+
 ## Where the numbers come from
 
 Every accuracy figure in the README is copied from a JSON file in `results/`, and
