@@ -181,7 +181,8 @@ def test_mock_backend_is_selected_by_environment(monkeypatch: pytest.MonkeyPatch
     backend = general.load_backend()
     prediction = backend.predict(Image.new("RGB", (8, 8)))
     assert backend.cache_id == "mock-sure"
-    assert prediction.label == "Rumah" and not prediction.low_confidence
+    assert prediction.label == "Rumah"
+    assert not prediction.low_confidence
 
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "lain")
     with pytest.raises(GeneralModelError):
