@@ -360,3 +360,23 @@ def test_umum_mode_with_cached_weights_shows_the_uploader(monkeypatch: pytest.Mo
         assert app.session_state["loaded_model_kind"] == "Umum"
     finally:
         st.cache_resource.clear()
+
+
+def test_page_still_works_without_the_stylesheet(monkeypatch: pytest.MonkeyPatch) -> None:
+    # style.css is optional decoration: a deploy that leaves it out must still
+    # show the app, just without the custom styling.
+    real_is_file = Path.is_file
+
+    def is_file(path: Path) -> bool:
+        return path.name != "style.css" and real_is_file(path)
+
+    monkeypatch.setattr(Path, "is_file", is_file)
+    app = _app()
+    assert not app.exception
+    assert app.title[0].value == "Klasifikasi Gambar"
+    assert not any(block.value.startswith("<style>") for block in app.markdown)
+
+
+def test_page_loads_the_stylesheet_when_it_is_there() -> None:
+    app = _app()
+    assert any(block.value.startswith("<style>") for block in app.markdown)
