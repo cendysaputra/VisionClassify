@@ -165,14 +165,18 @@ def load_image(source: bytes | bytearray | IO[bytes]) -> Image.Image:
 
 
 def preview_image(image: Image.Image, max_side: int = PREVIEW_MAX_SIDE) -> Image.Image:
-    """Resize preview image."""
+    """Copy shrunk to at most max_side px for display; the model input is made separately."""
     preview = image.copy()
     preview.thumbnail((max_side, max_side))
     return preview
 
 
 def center_square(image: Image.Image) -> Image.Image:
-    """Center square crop."""
+    """Largest centred square, as a detached copy.
+
+    CIFAR-10 images are square, so the model only sees the middle of a wide photo; the
+    app tells users to keep the object centred for that reason.
+    """
     width, height = image.size
     side = min(width, height)
     left = (width - side) // 2
@@ -182,7 +186,11 @@ def center_square(image: Image.Image) -> Image.Image:
 
 
 def preprocess(image: Image.Image) -> np.ndarray:
-    """Preprocess ViT batch."""
+    """(1, 3, 224, 224) float32 batch in [-1, 1], the input the CIFAR-10 model was trained on.
+
+    Large crops are first shrunk to PREVIEW_MAX_SIDE with bilinear filtering, then to
+    224 px, matching scripts/eval_cifar_test.py so measured accuracy is the app's.
+    """
     if image.mode != "RGB":
         image = image.convert("RGB")
     prepared = center_square(image)
