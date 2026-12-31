@@ -16,7 +16,8 @@ upload or file ──► classify.load_image ──► CIFAR 10 mode: classify.C
 
 | File | Role |
 | --- | --- |
-| `app.py` | Streamlit page: mode switch, uploader, caching, error messages. Only one model stays loaded; switching modes releases the other. |
+| `app.py` | Streamlit page: mode switch, uploader, caching, error messages. The loaded models are shared by every visitor of the server. |
+| `model_usage.py` | When each model was last used by any visitor. `app.py` releases a model only after nobody used it for `IDLE_SECONDS` (5 minutes), so one visitor switching modes does not unload it for the others. |
 | `ui.py` | HTML for result cards, probability bars and rankings, kept free of Streamlit so it can be tested directly. |
 | `classify.py` | Image decoding shared by both modes, CIFAR 10 preprocessing (center square, 224 px), the ONNX session and the 0.5 low confidence threshold. |
 | `general.py` | CLIP download and SHA-256 check, embedding pack loading, cosine scoring, and the "unsure" rule (best label too close to the null prompts or to the runner up). |
