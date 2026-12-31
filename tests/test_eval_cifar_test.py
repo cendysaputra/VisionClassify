@@ -342,3 +342,13 @@ def test_committed_metrics_have_the_fields_the_eval_writes(
     committed = json.loads((ROOT / "results" / "metrics.json").read_text(encoding="utf-8"))
     # A field added to the script without a verify run would leave README and results apart.
     assert set(committed) == set(written)
+
+
+def test_main_refuses_an_unknown_policy_before_loading_anything(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(sys, "argv", ["eval_cifar_test.py", "--policies", "cermin"])
+    with pytest.raises(SystemExit):
+        evaluator.main()
+    assert "invalid choice: 'cermin'" in capsys.readouterr().err

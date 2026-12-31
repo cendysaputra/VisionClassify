@@ -175,15 +175,27 @@ def save_confusion_png(matrix: list[list[int]], path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default=str(model_path()))
-    parser.add_argument("--data-dir", default=str(ROOT / "data"))
+    parser = argparse.ArgumentParser(description="Measure the CIFAR-10 model on the 10,000 test images.")
+    parser.add_argument("--model", default=str(model_path()), help="ONNX model to measure (default: the app's).")
+    parser.add_argument(
+        "--data-dir", default=str(ROOT / "data"), help="Where the CIFAR-10 archive is downloaded and extracted."
+    )
     # The INT8 model quantizes activations per batch, so a prediction depends on
     # the other images in the batch. The app scores one image at a time; batch
     # size 1 measures what the app does.
-    parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--policies", nargs="+", default=[TTA_POLICY])
-    parser.add_argument("--write-results", action="store_true")
+    parser.add_argument("--batch-size", type=int, default=1, help="Model inputs per run (default 1, as in the app).")
+    parser.add_argument(
+        "--policies",
+        nargs="+",
+        default=[TTA_POLICY],
+        choices=sorted(TTA_POLICIES),
+        help=f"Test-time policies to score (default: {TTA_POLICY}, the app's).",
+    )
+    parser.add_argument(
+        "--write-results",
+        action="store_true",
+        help="Write results/metrics.json, the model checksum and the confusion matrix.",
+    )
     args = parser.parse_args()
 
     path = Path(args.model)
