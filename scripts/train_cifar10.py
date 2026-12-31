@@ -188,7 +188,7 @@ def train_and_export(args: argparse.Namespace) -> None:
         torch.cuda.manual_seed_all(args.seed)
 
     device = torch.device(
-        args.device if args.device else ("cuda" if torch.cuda.is_available() else "cpu")
+        args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     )
     if device.type == "cpu":
         print(
