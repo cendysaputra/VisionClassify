@@ -372,8 +372,10 @@ def load_backend() -> GeneralBackend | _FixedBackend:
         import onnxruntime as ort
     except ImportError as exc:
         raise GeneralModelError("Dependensi onnxruntime belum terpasang.") from exc
-    model_path = ensure_vision_model()
+    # The label pack ships with the app; check it before the 307 MB download, so a broken
+    # deploy says so at once instead of after the download.
     pack = load_embedding_pack()
+    model_path = ensure_vision_model()
     options = ort.SessionOptions()
     options.intra_op_num_threads = min(4, os.cpu_count() or 1)
     options.inter_op_num_threads = 1

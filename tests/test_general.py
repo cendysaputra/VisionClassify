@@ -573,6 +573,20 @@ def test_load_backend_reports_a_missing_onnxruntime(monkeypatch: pytest.MonkeyPa
         general.load_backend()
 
 
+def test_load_backend_checks_the_label_pack_before_downloading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("GENERAL_MODEL_MOCK", raising=False)
+    monkeypatch.setattr(general, "embeddings_path", lambda: tmp_path / "hilang.npz")
+
+    def no_download() -> Never:
+        raise AssertionError("the model must not be downloaded when the label pack is missing")
+
+    monkeypatch.setattr(general, "ensure_vision_model", no_download)
+    with pytest.raises(GeneralModelError, match="Berkas label mode Umum tidak ditemukan"):
+        general.load_backend()
+
+
 def test_mock_backend_rejects_an_unknown_kind(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GENERAL_MODEL_MOCK", "kadang")
     with pytest.raises(GeneralModelError):
