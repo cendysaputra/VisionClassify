@@ -10,6 +10,7 @@ import sys
 import tarfile
 import urllib.request
 from pathlib import Path
+from typing import TypedDict
 
 import numpy as np
 from PIL import Image
@@ -88,13 +89,23 @@ def load_overlapping_test(root: Path, per_class: int) -> tuple[np.ndarray, np.nd
     return np.asarray(images), np.asarray(targets, dtype=np.int64), sorted(mapping.values())
 
 
+class PackScore(TypedDict):
+    """Correct counts out of the evaluated images, and per-category accuracy."""
+
+    top1_256: int
+    top5_256: int
+    top1_51: int
+    per_category_top1: dict[str, float]
+    per_category_top5: dict[str, float]
+
+
 def _score_pack(
     image_embeds: np.ndarray,
     targets: np.ndarray,
     subset_mask: np.ndarray,
     prompts: np.ndarray,
     label_index: np.ndarray,
-) -> dict[str, object]:
+) -> PackScore:
     """Score one embedding pack against precomputed unit image embeddings."""
     top1_256 = 0
     top5_256 = 0
@@ -200,9 +211,9 @@ def main() -> None:
 
     image_embeds = np.concatenate(embed_chunks, axis=0)
     primary = _score_pack(image_embeds, targets, subset_mask, prompts, label_index)
-    top1_subset = int(primary["top1_51"])
-    top1_256 = int(primary["top1_256"])
-    top5_256 = int(primary["top5_256"])
+    top1_subset = primary["top1_51"]
+    top1_256 = primary["top1_256"]
+    top5_256 = primary["top5_256"]
 
     print(f"51-way Top-1 : {top1_subset}/{total} = {top1_subset/total:.4f}")
     print(f"256-way Top-1: {top1_256}/{total} = {top1_256/total:.4f}")
@@ -213,9 +224,9 @@ def main() -> None:
         for name, other_prompts, other_index in compare_packs:
             res = _score_pack(image_embeds, targets, subset_mask, other_prompts, other_index)
             comparison[name] = {
-                "top1_256": int(res["top1_256"]),
-                "top5_256": int(res["top5_256"]),
-                "top1_51": int(res["top1_51"]),
+                "top1_256": res["top1_256"],
+                "top5_256": res["top5_256"],
+                "top1_51": res["top1_51"],
             }
             print(
                 f"[{name}] 51-way Top-1: {res['top1_51']}/{total} | "
