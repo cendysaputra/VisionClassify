@@ -33,11 +33,11 @@ def test_stratified_split_is_balanced_disjoint_and_deterministic() -> None:
 
 def test_stratified_split_rejects_bad_val_size() -> None:
     labels = np.repeat(np.arange(10, dtype=np.int64), 5)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"val_size \(0\) must be positive"):
         train_cifar10.stratified_split_indices(labels, val_size=0)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"val_size \(15\) must be positive"):
         train_cifar10.stratified_split_indices(labels, val_size=15)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"val_size \(50\) must be positive"):
         train_cifar10.stratified_split_indices(labels, val_size=50)
 
 
