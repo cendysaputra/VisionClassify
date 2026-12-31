@@ -226,7 +226,7 @@ def main() -> None:
             set_step(3)
             box.set_visible(False)
             g = min(1.0, (f - bounds[3] + 1) / PHASES[3])
-            for i, (b, idx) in enumerate(zip(bars, top)):
+            for i, (b, idx) in enumerate(zip(bars, top, strict=True)):
                 w = float(probs[idx]) * g
                 b.set_width(w)
                 values[i].set_position((w + 0.02, i))
