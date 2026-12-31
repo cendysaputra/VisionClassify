@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import threading
@@ -120,10 +121,9 @@ def _recently_verified(path: Path) -> bool:
 
 
 def _remember_verified(path: Path) -> None:
-    try:
+    # Only a speed-up; a read-only cache folder still works, it just hashes again next time.
+    with contextlib.suppress(OSError):
         _marker(path).write_text(_stamp(path), encoding="ascii")
-    except OSError:
-        pass  # Only a speed-up; a read-only cache folder still works
 
 
 def ensure_vision_model() -> Path:
