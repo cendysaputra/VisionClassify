@@ -154,11 +154,11 @@ The upload limit (5 MB) and theme live in `.streamlit/config.toml`.
 
 ```bash
 python scripts/predict.py photo.jpg other.png      # CIFAR 10, one line per file
-python scripts/predict.py --top 3 photos/           # every JPG/PNG/WEBP in a folder
+python scripts/predict.py --top 3 photos/           # every JPG/PNG/WEBP in a folder, not subfolders
 python scripts/predict.py --mode umum --json cat.jpg  # General mode, JSON output
 ```
 
-Files are decoded exactly like uploads. Unreadable files are reported on stderr and make the command exit with status 1; the other files are still classified.
+Files are decoded exactly like uploads. Hidden files in a folder (such as the `._photo.jpg` files macOS leaves behind) are skipped. Unreadable files are reported on stderr and make the command exit with status 1; the other files are still classified.
 
 ## Contributing
 
