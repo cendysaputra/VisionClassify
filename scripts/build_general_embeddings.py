@@ -63,6 +63,7 @@ ENSEMBLE_TEMPLATES: tuple[str, ...] = (
 
 
 def _sha256(path: Path) -> str:
+    """SHA-256 of a downloaded file, compared with the pinned TEXT_SHA256 or TOKENIZER_SHA256."""
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -124,6 +125,7 @@ class TextTokenizer(Protocol):
 
 
 def _encode(tokenizer: TextTokenizer, prompts: list[str]) -> np.ndarray:
+    """Token ids, one row of exactly CONTEXT_LENGTH per prompt; any other length stops the build."""
     rows = []
     for prompt in prompts:
         ids = tokenizer.encode(prompt).ids
@@ -134,6 +136,7 @@ def _encode(tokenizer: TextTokenizer, prompts: list[str]) -> np.ndarray:
 
 
 def _unit(vectors: np.ndarray) -> np.ndarray:
+    """L2-normalised rows; an empty embedding stops the build instead of writing NaNs."""
     norms = np.linalg.norm(vectors, axis=-1, keepdims=True)
     if np.any(norms < 1e-6):
         raise SystemExit("Empty text embedding")
@@ -141,6 +144,7 @@ def _unit(vectors: np.ndarray) -> np.ndarray:
 
 
 def _embed(session: TextSession, tokenizer: TextTokenizer, prompts: list[str], batch: int = 64) -> np.ndarray:
+    """Unit text embeddings for the prompts, run through the encoder 64 at a time."""
     parts = []
     for start in range(0, len(prompts), batch):
         ids = _encode(tokenizer, prompts[start : start + batch])
@@ -150,6 +154,7 @@ def _embed(session: TextSession, tokenizer: TextTokenizer, prompts: list[str], b
 
 
 def main() -> None:
+    """Embed every label's sentences and the null prompts, and write the .npz pack."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--templates", choices=("single", "ensemble"), default="single")
     parser.add_argument("--output", default=str(OUTPUT))
