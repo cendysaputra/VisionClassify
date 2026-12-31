@@ -317,3 +317,15 @@ def test_main_batches_images_when_asked(tmp_path: Path, monkeypatch: pytest.Monk
     # The batch size is recorded because the INT8 model's output depends on it.
     assert metrics["batch_size"] == 2
     assert metrics["all_256_top1_accuracy"] == 1.0
+
+
+def test_main_refuses_the_fixed_test_backend(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("GENERAL_MODEL_MOCK", "sure")
+    images = np.zeros((1, 32, 32, 3), dtype=np.uint8)
+    monkeypatch.setattr(evaluator, "load_overlapping_test", lambda root, per_class: (images, np.zeros(1), [0]))
+    monkeypatch.setattr(sys, "argv", ["eval_general.py", "--write-results"])
+    with pytest.raises(SystemExit):
+        evaluator.main()
+    assert "GENERAL_MODEL_MOCK" in capsys.readouterr().err
