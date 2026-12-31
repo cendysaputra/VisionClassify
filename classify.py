@@ -44,7 +44,8 @@ TTA_POLICIES: dict[str, tuple[bool, ...]] = {
     "single": (False,),
     "flip": (False, True),
 }
-# Active TTA policy
+# The policy the app uses. Changing it changes the measured accuracy, so it is only
+# changed together with a Verify model accuracy run (AGENTS.md rules 7 and 8).
 TTA_POLICY = "single"
 
 _UNREADABLE = "Gambar tidak dapat dibaca. Gunakan file JPG, PNG, atau WEBP yang valid."
@@ -205,7 +206,7 @@ def preprocess(image: Image.Image) -> np.ndarray:
 
 
 def horizontal_flip(batch: np.ndarray) -> np.ndarray:
-    """Flip NCHW width."""
+    """Mirror an (N, C, H, W) batch left to right, the view the flip policy adds."""
     array = np.asarray(batch)
     if array.ndim != 4:
         raise ValueError("Batch cermin harus berbentuk (N, kanal, tinggi, lebar).")
@@ -213,7 +214,7 @@ def horizontal_flip(batch: np.ndarray) -> np.ndarray:
 
 
 def tta_views(batch: np.ndarray, policy: str = TTA_POLICY) -> np.ndarray:
-    """Build TTA views."""
+    """Stack the batch once per view of `policy`; predict averages their probabilities."""
     if policy not in TTA_POLICIES:
         raise ValueError(f"Kebijakan TTA tidak dikenal: {policy!r}")
     views = [horizontal_flip(batch) if flip else np.asarray(batch) for flip in TTA_POLICIES[policy]]
@@ -221,7 +222,10 @@ def tta_views(batch: np.ndarray, policy: str = TTA_POLICY) -> np.ndarray:
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:
-    """Compute stable softmax."""
+    """Softmax over the last axis, shifted by the max so large logits do not overflow.
+
+    Non-finite logits are refused instead of turning into NaN probabilities on screen.
+    """
     values = np.asarray(logits, dtype=np.float64)
     if not np.all(np.isfinite(values)):
         raise ValueError("Model mengembalikan nilai yang tidak valid.")
@@ -231,7 +235,7 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 
 
 def average_probabilities(views: np.ndarray) -> np.ndarray:
-    """Average view probabilities."""
+    """Mean probability per class over the TTA views of one image, shape (views, 10)."""
     rows = np.asarray(views, dtype=np.float64)
     if rows.ndim != 2 or rows.shape[0] < 1 or rows.shape[1] != len(CLASS_NAMES):
         raise ValueError(
@@ -244,7 +248,7 @@ def average_probabilities(views: np.ndarray) -> np.ndarray:
 
 
 def class_probabilities(output: np.ndarray) -> np.ndarray:
-    """Validate probability vector."""
+    """Check a model output is 10 finite probabilities, as (10,) or (1, 10), and flatten it."""
     probs = np.asarray(output, dtype=np.float64)
     expected = (len(CLASS_NAMES),)
     if probs.shape == (1, len(CLASS_NAMES)):
