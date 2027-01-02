@@ -206,6 +206,24 @@ def test_min_label_gap_is_the_exact_boundary_for_unsure() -> None:
     assert not _gap_case(1.0 - MIN_LABEL_GAP * 2)
 
 
+def test_a_label_scores_its_best_prompt_row() -> None:
+    # Labels with hand-written prompts have several rows; a photo only has to match one.
+    count = len(LABELS)
+    width = count + 2
+    prompts = np.zeros((count + 1, width), dtype=np.float32)
+    for index in range(count):
+        prompts[index, index + 1] = 1
+    prompts[count, 0] = 1  # a second row for label 5, pointing at the image
+    label_index = np.concatenate([np.arange(count), [5]])
+    nulls = np.zeros((len(NULL_PROMPTS), width), dtype=np.float32)
+    nulls[:, width - 1] = 1
+    image = np.zeros(width, dtype=np.float32)
+    image[0] = 1
+    prediction = score_embeddings(image, prompts, label_index, nulls)
+    assert prediction.label == LABELS[5].name_id
+    assert not prediction.low_confidence
+
+
 def test_pack_rejects_mismatched_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "bad.npz"
     np.savez(
