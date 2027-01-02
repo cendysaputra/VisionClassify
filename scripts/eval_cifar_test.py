@@ -182,6 +182,7 @@ def save_confusion_png(matrix: list[list[int]], path: Path, policy: str) -> None
 
 
 def main() -> None:
+    """Print accuracy per policy; with --write-results also write metrics, checksum and PNG."""
     parser = argparse.ArgumentParser(description="Measure the CIFAR-10 model on the 10,000 test images.")
     parser.add_argument("--model", default=str(model_path()), help="ONNX model to measure (default: the app's).")
     parser.add_argument(

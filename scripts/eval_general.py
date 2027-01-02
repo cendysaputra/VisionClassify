@@ -165,6 +165,7 @@ def _score_pack(
 
 
 def main() -> None:
+    """Print the three General mode scores; optionally compare packs and write the JSON results."""
     parser = argparse.ArgumentParser(description="Measure General mode zero-shot on CIFAR-100.")
     parser.add_argument(
         "--data-dir", default=str(ROOT / "data"), help="Where the CIFAR-100 archive is downloaded and extracted."
