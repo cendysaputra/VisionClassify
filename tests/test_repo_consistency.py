@@ -195,3 +195,22 @@ def test_every_cifar_archive_checksum_agrees_with_the_scripts() -> None:
         for archive, digest in re.findall(r"key: (cifar-10(?:0)?-python)-([0-9a-f]{32})", workflow.read_text()):
             assert digest == expected[f"{archive}.tar.gz"], f"{workflow.name}: cache key"
     assert checks >= 4
+
+
+def test_documented_limits_match_the_code() -> None:
+    import classify
+    import general
+    import model_usage
+
+    readme, security, architecture = _read("README.md"), _read("SECURITY.md"), _read("docs/ARCHITECTURE.md")
+    pixels_in_millions = classify.MAX_IMAGE_PIXELS // 1_000_000
+    assert f"above {pixels_in_millions} million pixels" in readme
+    assert f"`MAX_IMAGE_PIXELS` ({pixels_in_millions} million)" in security
+    side = f"{classify.DECODE_MAX_SIDE} px"
+    assert side in security
+    assert side in architecture
+    megabytes = round(general.VISION_BYTES / 1_000_000)
+    assert f"CLIP weights ({megabytes} MB)" in readme
+    assert f"<b>{general.VISION_BYTES / 1_000_000:.1f} MB</b>" in readme
+    minutes = int(model_usage.IDLE_SECONDS // 60)
+    assert f"`IDLE_SECONDS` ({minutes} minutes)" in architecture
