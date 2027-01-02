@@ -348,7 +348,6 @@ _ROWS: tuple[tuple[str, str, str, str], ...] = (
     ('room', 'room', 'Ruangan', 'tempat'),
     ('library', 'library', 'Perpustakaan', 'tempat'),
     ('swimming pool', 'swimming pool', 'Kolam renang', 'tempat'),
-
 )
 
 
