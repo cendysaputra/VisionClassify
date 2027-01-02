@@ -23,6 +23,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Only used for a model without a matching results/provenance/train_run.json, i.e. the
+  # earlier third-party v7 model; the trained v8 model is described by its own record.
   SOURCE_MODEL: MF21377197/vit-small-patch16-224-finetuned-Cifar10
 
 jobs:
