@@ -406,3 +406,28 @@ def test_page_still_works_without_the_stylesheet(monkeypatch: pytest.MonkeyPatch
 def test_page_loads_the_stylesheet_when_it_is_there() -> None:
     app = _app()
     assert any(block.value.startswith("<style>") for block in app.markdown)
+
+
+def test_cifar_low_confidence_result_explains_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    import classify
+
+    ranking = tuple(
+        classify.RankedClass(name, probability)
+        for name, probability in zip(CLASS_NAMES, [0.31, 0.29] + [0.05] * 8, strict=True)
+    )
+
+    def unsure(self: classify.CifarBackend, image: Image.Image, policy: str = classify.TTA_POLICY) -> Prediction:
+        return Prediction(ranking[0].label, 0.31, low_confidence=True, ranking=ranking)
+
+    monkeypatch.setattr(classify.CifarBackend, "predict", unsure)
+    st.cache_data.clear()
+    try:
+        app = _app()
+        app.file_uploader[0].upload("ragu.png", _png_bytes() + b"ragu", "image/png")
+        app.run()
+        assert not app.exception
+        status = " ".join(block.value for block in app.markdown if 'role="status"' in block.value)
+        assert "Keyakinan model di bawah 50%" in status
+        assert "Airplane" in status
+    finally:
+        st.cache_data.clear()
