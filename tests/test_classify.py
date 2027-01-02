@@ -592,3 +592,9 @@ def test_load_image_refuses_a_truncated_jpeg_and_an_empty_file() -> None:
     with pytest.raises(ImageLoadError, match="tidak dapat dibaca"):
         load_image(b"")
 
+
+def test_load_image_uses_the_first_frame_of_an_animated_webp() -> None:
+    frames = [Image.new("RGB", (20, 10), (255, 0, 0)), Image.new("RGB", (20, 10), (0, 255, 0))]
+    buffer = io.BytesIO()
+    frames[0].save(buffer, format="WEBP", save_all=True, append_images=frames[1:], lossless=True)
+    assert load_image(buffer.getvalue()).getpixel((0, 0)) == (255, 0, 0)
