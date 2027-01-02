@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import predict
 
-from classify import Prediction, RankedClass
+from classify import Prediction, RankedClass, load_cifar_backend
 
 
 class _Backend:
@@ -257,3 +257,12 @@ def test_a_model_that_fails_to_load_prints_its_message_not_a_traceback(
     monkeypatch.setattr(predict, "load_backend", offline)
     assert predict.main(["--mode", "umum", str(_png(tmp_path / "foto.png"))]) == 2
     assert "Model tidak dapat dimuat: Model umum tidak dapat diunduh." in capsys.readouterr().err
+
+
+def test_a_missing_cifar_model_names_the_file_instead_of_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "model_vit_cifar10.onnx"
+    monkeypatch.setattr(predict, "load_cifar_backend", lambda: load_cifar_backend(missing))
+    assert predict.main([str(_png(tmp_path / "foto.png"))]) == 2
+    assert f"Berkas model tidak ditemukan: {missing}" in capsys.readouterr().err

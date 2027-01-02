@@ -148,6 +148,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("tidak ada berkas JPG, PNG, atau WEBP yang ditemukan")
     try:
         backend = load_backend(args.mode)
+    except FileNotFoundError as exc:
+        # load_cifar_backend raises it with the missing model path as its only argument.
+        print(f"Berkas model tidak ditemukan: {exc}", file=sys.stderr)
+        return 2
     except RuntimeError as exc:
         # general.GeneralModelError (no connection, a broken download, a missing label
         # file) carries an Indonesian message; print it instead of a traceback.
