@@ -104,7 +104,10 @@ def expand_paths(paths: Sequence[Path]) -> list[Path]:
 
 def classify_file(backend: Backend, path: Path) -> Prediction:
     """Decode a file exactly as the app decodes an upload, then predict."""
-    return backend.predict(load_image(path.read_bytes()))
+    # Pillow reads from the open file, so a huge file given by mistake (a video renamed
+    # .jpg) is refused from its header instead of first being read into memory whole.
+    with path.open("rb") as handle:
+        return backend.predict(load_image(handle))
 
 
 def load_backend(mode: str) -> Backend:

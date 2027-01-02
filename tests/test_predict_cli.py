@@ -231,3 +231,15 @@ def test_json_output_when_every_file_fails(
     captured = capsys.readouterr()
     assert json.loads(captured.out) == []
     assert captured.err.startswith(f"{broken}: ")
+
+
+def test_files_are_decoded_from_the_open_file_not_read_whole(
+    tmp_path: Path, backend: _Backend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_read_bytes(self: Path) -> bytes:
+        raise AssertionError("the whole file must not be read into memory first")
+
+    photo = _png(tmp_path / "foto.png")
+    monkeypatch.setattr(Path, "read_bytes", no_read_bytes)
+    assert predict.main([str(photo)]) == 0
+    assert backend.sizes == [(40, 30)]
