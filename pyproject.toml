@@ -14,7 +14,8 @@ line-length = 120
 # RUF: unused noqa comments, redundant int(round()), unescaped regex in pytest.raises.
 # PIE, RET, PERF, PTH and A: the code already follows them (no findings); enabled so it stays
 # that way, e.g. pathlib over os.path and no shadowed built-ins.
-select = ["E", "F", "W", "B", "UP", "I", "PT", "C4", "FURB", "SIM", "RUF", "PIE", "RET", "PERF", "PTH", "A"]
+# TC: imports used only in annotations go under `if TYPE_CHECKING:`.
+select = ["E", "F", "W", "B", "UP", "I", "PT", "C4", "FURB", "SIM", "RUF", "PIE", "RET", "PERF", "PTH", "A", "TC"]
 # The app writes "224×224" with a real multiplication sign on purpose; it is
 # Indonesian user text, not a mistyped x.
 ignore = ["RUF001"]
