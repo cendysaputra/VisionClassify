@@ -139,7 +139,7 @@ def main() -> None:
 
     def overlay(values: np.ndarray, fade: float = 1.0) -> np.ndarray:
         scaled = np.nan_to_num((values - lo) / (hi - lo) if hi > lo else values * 0, nan=0.0)
-        rgba = cmap(np.kron(scaled, np.ones((STRIDE, STRIDE))))
+        rgba: np.ndarray = cmap(np.kron(scaled, np.ones((STRIDE, STRIDE))))
         seen = np.kron(~np.isnan(values), np.ones((STRIDE, STRIDE)))
         rgba[..., 3] = 0.7 * seen * fade
         return rgba
