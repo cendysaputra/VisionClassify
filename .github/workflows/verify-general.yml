@@ -14,6 +14,7 @@ on:
       - .github/workflows/verify-general.yml
       - scripts/build_general_embeddings.py
       - scripts/eval_general.py
+      - scripts/eval_cifar_test.py
       - general_labels.py
       - general.py
       - .gitignore

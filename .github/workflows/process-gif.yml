@@ -11,6 +11,7 @@ on:
     paths:
       - .github/workflows/process-gif.yml
       - scripts/make_process_gif.py
+      - scripts/eval_cifar_test.py
       - classify.py
       - model_vit_cifar10.onnx
 

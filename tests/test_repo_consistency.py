@@ -246,3 +246,40 @@ def test_documented_coverage_floor_matches_pyproject() -> None:
     floor = tomllib.loads(_read("pyproject.toml"))["tool"]["coverage"]["report"]["fail_under"]
     assert f"fails below {floor}%" in _read("README.md")
     assert f"(fails below {floor}%)" in _read("CONTRIBUTING.md")
+
+
+def _local_script_imports(relative: str) -> set[str]:
+    """scripts/*.py files that a script imports, directly or through another script."""
+    scripts = {path.stem: f"scripts/{path.name}" for path in (ROOT / "scripts").glob("*.py")}
+    found: set[str] = set()
+    pending = [relative]
+    while pending:
+        tree = ast.parse(_read(pending.pop()))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                names = [node.module]
+            else:
+                continue
+            for name in names:
+                path = scripts.get(name.split(".")[0])
+                if path is not None and path not in found:
+                    found.add(path)
+                    pending.append(path)
+    return found
+
+
+def test_verify_workflows_start_when_a_script_they_import_changes() -> None:
+    # eval_general.py and make_process_gif.py reuse eval_cifar_test.py's download and
+    # loader; a change there changes their results, so it has to start them too.
+    for workflow in WORKFLOWS:
+        text = workflow.read_text(encoding="utf-8")
+        name, paths = _workflow_paths(workflow)
+        if name == "Train CIFAR-10 model":
+            # Training replaces the shipped model, which only the owner decides, so only an
+            # edit of train_cifar10_dinov2.py itself starts it (CONTRIBUTING.md).
+            continue
+        for script in sorted(set(re.findall(r"python (scripts/\w+\.py)", text))):
+            missing = _local_script_imports(script) - paths
+            assert not missing, f"{name} runs {script}, which imports {sorted(missing)}"

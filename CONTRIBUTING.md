@@ -46,8 +46,8 @@ that branch. Pull before you push again.
 | Workflow | Starts when you change | Commits |
 | --- | --- | --- |
 | Verify model accuracy | `classify.py`, `scripts/eval_cifar_test.py`, the ONNX model | `results/metrics.json`, checksum, confusion matrix |
-| Verify General mode | `general.py`, `general_labels.py`, `scripts/build_general_embeddings.py`, `scripts/eval_general.py`, `.gitignore` | label embeddings, `results/general_*.json` |
-| Process GIF | `classify.py`, `scripts/make_process_gif.py`, the ONNX model | `docs/process.gif` |
+| Verify General mode | `general.py`, `general_labels.py`, `scripts/build_general_embeddings.py`, `scripts/eval_general.py`, `scripts/eval_cifar_test.py` (its download), `.gitignore` | label embeddings, `results/general_*.json` |
+| Process GIF | `classify.py`, `scripts/make_process_gif.py`, `scripts/eval_cifar_test.py` (its test image loader), the ONNX model | `docs/process.gif` |
 | Train CIFAR-10 model | `scripts/train_cifar10_dinov2.py` | a newly trained `model_vit_cifar10.onnx` |
 
 Each workflow file also starts itself when edited. Training replaces the model, which only
