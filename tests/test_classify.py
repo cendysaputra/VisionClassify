@@ -567,3 +567,18 @@ def test_load_image_turns_palette_and_one_bit_pngs_into_rgb() -> None:
     one_bit = load_image(_png_bytes(Image.new("1", (20, 10), 1)))
     assert one_bit.mode == "RGB"
     assert one_bit.getpixel((0, 0)) == (255, 255, 255)
+
+
+def test_load_image_converts_a_cmyk_jpeg_to_rgb() -> None:
+    # Print workflows export CMYK JPEGs; convert("RGB") must map the inks, not the raw bytes.
+    buffer = io.BytesIO()
+    Image.new("CMYK", (20, 10), (0, 255, 255, 0)).save(buffer, format="JPEG", quality=100)
+    loaded = load_image(buffer.getvalue())
+    assert loaded.mode == "RGB"
+    pixel = loaded.getpixel((0, 0))
+    assert isinstance(pixel, tuple)
+    red, green, blue = pixel[:3]
+    assert red > 240
+    assert green < 15
+    assert blue < 15
+
