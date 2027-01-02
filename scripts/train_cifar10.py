@@ -44,6 +44,7 @@ TRAIN_BATCH_FILES: tuple[str, ...] = tuple(f"data_batch_{index}" for index in ra
 
 
 def _hash_file(path: Path, algorithm: str) -> str:
+    """Hex digest of a file read in 1 MB chunks (archive MD5, model SHA-256 for provenance)."""
     digest = hashlib.new(algorithm)
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
@@ -176,6 +177,7 @@ def _preprocess_array(raw: np.ndarray, *, flip: bool = False) -> np.ndarray:
 
 
 def train_and_export(args: argparse.Namespace) -> None:
+    """Fine-tune on the 45,000/5,000 split, keep the best validation epoch, export INT8 ONNX and provenance."""
     import torch
     from onnxruntime.quantization import QuantType, quantize_dynamic
     from torch.utils.data import DataLoader, Dataset
@@ -200,6 +202,7 @@ def train_and_export(args: argparse.Namespace) -> None:
     train_idx, val_idx = stratified_split_indices(labels, val_size=args.val_size, seed=args.seed)
 
     class _CifarSplit(Dataset):
+        """Training or validation images by index, preprocessed like the app; training adds random flips."""
         def __init__(self, indices: np.ndarray, augment: bool):
             self.indices = indices
             self.augment = augment
@@ -305,6 +308,7 @@ def train_and_export(args: argparse.Namespace) -> None:
     model.cpu().eval()
 
     class _LogitsOnly(torch.nn.Module):
+        """Wraps the Hugging Face model so the exported ONNX graph returns only the logits tensor."""
         def __init__(self, inner: torch.nn.Module):
             super().__init__()
             self.inner = inner
@@ -360,6 +364,7 @@ def train_and_export(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    """Parse the options and train; see the module docstring for the test-set rule."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", default=str(ROOT / "data"))
     parser.add_argument("--output", default=str(ROOT / MODEL_FILENAME))
