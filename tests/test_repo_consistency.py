@@ -167,3 +167,31 @@ def test_rebuild_pinned_workflows_exist_and_explain_their_pins() -> None:
     for name in REBUILD_PINNED_WORKFLOWS:
         text = _read(f".github/workflows/{name}")
         assert "reproduces it" in text, f"{name} must say why its pins differ from requirements.txt"
+
+
+def _script_constant(relative: str, name: str) -> str:
+    """A string constant from a script, read without importing it."""
+    tree = ast.parse(_read(relative))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            value = ast.literal_eval(node.value)
+            assert isinstance(value, str)
+            return value
+    raise AssertionError(f"{name} not found in {relative}")
+
+
+def test_every_cifar_archive_checksum_agrees_with_the_scripts() -> None:
+    cifar10 = _script_constant("scripts/eval_cifar_test.py", "CIFAR_MD5")
+    cifar100 = _script_constant("scripts/eval_general.py", "CIFAR100_MD5")
+    assert _script_constant("scripts/train_cifar10.py", "CIFAR10_MD5") == cifar10
+    expected = {"cifar-10-python.tar.gz": cifar10, "cifar-100-python.tar.gz": cifar100}
+    checks = 0
+    for workflow in WORKFLOWS:
+        for digest, archive in re.findall(r'"([0-9a-f]{32})  data/([\w.-]+\.tar\.gz)"', workflow.read_text()):
+            assert digest == expected[archive], f"{workflow.name}: {archive}"
+            checks += 1
+        for archive, digest in re.findall(r"key: (cifar-10(?:0)?-python)-([0-9a-f]{32})", workflow.read_text()):
+            assert digest == expected[f"{archive}.tar.gz"], f"{workflow.name}: cache key"
+    assert checks >= 4
