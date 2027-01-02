@@ -63,6 +63,10 @@ warn_return_any = true
 disallow_any_generics = true
 # Code that can never run is usually a wrong type or a wrong condition.
 warn_unreachable = true
+# Already met by the code (no findings); enabled so it stays that way.
+strict_equality = true
+extra_checks = true
+disallow_untyped_calls = true
 
 [[tool.mypy.overrides]]
 # onnxruntime ships no type information; classify.OnnxSession types what is used.
