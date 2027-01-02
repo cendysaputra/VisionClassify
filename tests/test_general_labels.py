@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
+
 from general_labels import (
     CATEGORIES,
     LABELS,
@@ -71,9 +73,13 @@ def test_no_two_labels_share_a_prompt() -> None:
 def test_prompts_use_the_right_article() -> None:
     for label in LABELS:
         for prompt in (*prompt_texts(label), *NULL_PROMPTS):
-            article, following = prompt.split(" ", 2)[:2]
-            assert article in ("a", "an"), prompt
-            assert article == _article(following), prompt
+            words = prompt.rstrip(".").split()
+            assert words[0] in ("a", "an"), prompt
+            # Every article, not only the first: in "a photo of an apple." the one that
+            # depends on the label is the second.
+            for article, following in pairwise(words):
+                if article in ("a", "an"):
+                    assert article == _article(following), prompt
 
 
 def test_category_keys_and_titles_are_unique() -> None:
