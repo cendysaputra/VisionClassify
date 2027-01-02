@@ -181,6 +181,31 @@ def test_null_margin_is_the_exact_boundary_for_unsure() -> None:
     assert not _margin_case(1.0 - NULL_MARGIN - 0.002)
 
 
+def _gap_case(runner_up_similarity: float) -> bool:
+    """low_confidence for an image that matches label 0 exactly, label 1 at the given
+    similarity, and the null prompts far away."""
+    count = len(LABELS)
+    width = count + 2
+    prompts = np.zeros((count, width), dtype=np.float64)
+    prompts[0, 0] = 1
+    angle = np.arccos(runner_up_similarity)
+    prompts[1, 0] = np.cos(angle)
+    prompts[1, 1] = np.sin(angle)
+    for index in range(2, count):
+        prompts[index, index] = 1
+    nulls = np.zeros((len(NULL_PROMPTS), width), dtype=np.float32)
+    nulls[:, width - 1] = 1  # orthogonal to the image: similarity 0
+    image = np.zeros(width, dtype=np.float32)
+    image[0] = 1
+    return score_embeddings(image, prompts.astype(np.float32), np.arange(count), nulls).low_confidence
+
+
+def test_min_label_gap_is_the_exact_boundary_for_unsure() -> None:
+    # A near tie with the runner-up is unsure even when the image is far from the null prompts.
+    assert _gap_case(1.0 - MIN_LABEL_GAP / 2)
+    assert not _gap_case(1.0 - MIN_LABEL_GAP * 2)
+
+
 def test_pack_rejects_mismatched_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "bad.npz"
     np.savez(
