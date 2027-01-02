@@ -137,7 +137,7 @@ Run the checks with `pip install -r requirements-dev.txt && pytest --cov && ruff
 | Variable | Effect |
 | --- | --- |
 | `GENERAL_MODEL_CACHE` | Folder for the downloaded CLIP weights (307 MB). Defaults to `~/.cache/VisionClassify`. |
-| `GENERAL_MODEL_MOCK` | `sure` or `unsure` makes General mode return a fixed answer without downloading anything; tests use it. |
+| `GENERAL_MODEL_MOCK` | `sure` or `unsure` makes General mode return a fixed answer without downloading anything; tests use it. Never set it on a deployed app. |
 | `GENERAL_LIVE` | `1` runs `tests/test_general_live.py` against the real CLIP model. |
 
 The upload limit (5 MB) and theme live in `.streamlit/config.toml`.
@@ -146,6 +146,8 @@ The upload limit (5 MB) and theme live in `.streamlit/config.toml`.
 
 * **General mode cannot download the model**: the app needs to reach `huggingface.co` the first time. After one successful download the weights load from the cache folder above.
 * **"Berkas model umum tidak utuh"**: the download finished but its SHA-256 did not match, usually because it was cut off. The partial file is deleted; reload the page to try again.
+* **General mode gives the same answer for every photo**: `GENERAL_MODEL_MOCK` is set in the environment; unset it.
+* **"Berkas label mode Umum tidak ditemukan"**: `data/general_label_embeddings.npz` is missing from the deploy. It is checked before the model download, so this appears at once.
 * **An upload is rejected as unreadable**: only real JPEG, PNG and WEBP files are opened, whatever their extension, and images above 40 million pixels are refused before decoding.
 
 ## Command Line
