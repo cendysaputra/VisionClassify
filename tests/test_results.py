@@ -140,3 +140,10 @@ def test_label_embedding_builder_uses_the_recorded_text_model() -> None:
     assert provenance["text_sha256"] == builder.TEXT_SHA256
     assert provenance["tokenizer_url"] == builder.TOKENIZER_URL
     assert provenance["tokenizer_sha256"] == builder.TOKENIZER_SHA256
+
+
+def test_readme_model_size_matches_the_committed_model() -> None:
+    metrics = _json("metrics.json")
+    megabytes = metrics["model_bytes"] / 1_000_000
+    # The performance table; test_committed_model_matches_recorded_checksum ties model_bytes to the file.
+    assert f"<b>{megabytes:.1f} MB (8-bit weights" in README
