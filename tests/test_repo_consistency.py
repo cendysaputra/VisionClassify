@@ -214,3 +214,27 @@ def test_documented_limits_match_the_code() -> None:
     assert f"<b>{general.VISION_BYTES / 1_000_000:.1f} MB</b>" in readme
     minutes = int(model_usage.IDLE_SECONDS // 60)
     assert f"`IDLE_SECONDS` ({minutes} minutes)" in architecture
+
+
+def _module_int(relative: str, name: str) -> int:
+    """An integer constant from a module, read without importing it (app.py runs the page on import)."""
+    for node in ast.parse(_read(relative)).body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == name for target in node.targets
+        ):
+            value = ast.literal_eval(node.value)
+            assert isinstance(value, int)
+            return value
+    raise AssertionError(f"{name} not found in {relative}")
+
+
+def test_architecture_numbers_match_the_code() -> None:
+    import classify
+    import general_labels
+
+    architecture = " ".join(_read("docs/ARCHITECTURE.md").split())
+    entries = _module_int("app.py", "RESULT_CACHE_ENTRIES")
+    assert f"at most the {entries} most recent (`RESULT_CACHE_ENTRIES`" in architecture
+    assert f"the {classify.LOW_CONFIDENCE_THRESHOLD} low confidence threshold" in architecture
+    assert f"The {len(general_labels.LABELS)} labels" in architecture
+    assert f"center square, {classify.MODEL_INPUT_SIZE} px" in architecture
