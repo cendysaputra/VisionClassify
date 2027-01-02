@@ -26,7 +26,9 @@ if TYPE_CHECKING:
 class Backend(Protocol):
     """What both classify.CifarBackend and the General backends offer."""
 
-    def predict(self, image: Image.Image) -> Prediction: ...
+    def predict(self, image: Image.Image) -> Prediction:
+        """Classify one image decoded by classify.load_image."""
+        ...
 
 
 def format_prediction(path: Path, prediction: Prediction, top: int = 1) -> str:
@@ -40,6 +42,8 @@ def format_prediction(path: Path, prediction: Prediction, top: int = 1) -> str:
 
 
 class RankedRecord(TypedDict):
+    """One entry of a --json record's "top" list."""
+
     label: str
     probability: float
 
