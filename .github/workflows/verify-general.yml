@@ -42,10 +42,20 @@ jobs:
         # tokenizers: the version the last passing run used
         run: pip install onnxruntime==1.32.0 numpy==2.4.6 pillow==13.0.0 tokenizers==0.23.3 pytest==9.2.0
 
+      # The archive is fixed (md5 below), so cache it: cs.toronto.edu can stall for many
+      # minutes, as the Process GIF workflow found with CIFAR-10.
+      - uses: actions/cache@v6
+        with:
+          path: data/cifar-100-python.tar.gz
+          key: cifar-100-python-eb9058c3a382ffc7106e4002c42a8d85
+
       - name: Download CIFAR-100
         run: |
           mkdir -p data
-          curl -sSL -o data/cifar-100-python.tar.gz https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz
+          if [ ! -f data/cifar-100-python.tar.gz ]; then
+            curl -sSL --connect-timeout 30 --max-time 600 \
+              -o data/cifar-100-python.tar.gz https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz
+          fi
           echo "eb9058c3a382ffc7106e4002c42a8d85  data/cifar-100-python.tar.gz" | md5sum -c
           tar xzf data/cifar-100-python.tar.gz -C data
 
