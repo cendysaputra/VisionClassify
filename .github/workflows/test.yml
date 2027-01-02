@@ -46,6 +46,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
 
       # Same pin as requirements-dev.txt, without installing the app's dependencies.
       - name: Install ruff
@@ -86,6 +88,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
 
       # Checks the pinned app dependencies against the PyPI advisory database.
       - name: Audit dependencies
