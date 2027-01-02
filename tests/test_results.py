@@ -41,6 +41,10 @@ def test_readme_general_accuracy_matches_metrics() -> None:
     for value in (top1, subset, top5):
         assert f"<b>{value}</b>" in README
     assert f"{metrics['images_evaluated']:,} CIFAR 100 test images" in README
+    per_class, remainder = divmod(metrics["images_evaluated"], metrics["classes"])
+    assert remainder == 0
+    assert f"({per_class} per class) from the {metrics['classes']} classes" in README
+    assert f"appear in the {metrics['total_labels']} labels" in README
 
 
 def test_readme_general_baseline_matches_metrics() -> None:
