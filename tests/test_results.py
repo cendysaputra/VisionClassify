@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -147,3 +148,16 @@ def test_readme_model_size_matches_the_committed_model() -> None:
     megabytes = metrics["model_bytes"] / 1_000_000
     # The performance table; test_committed_model_matches_recorded_checksum ties model_bytes to the file.
     assert f"<b>{megabytes:.1f} MB (8-bit weights" in README
+
+
+def test_readme_ensemble_comparison_matches_the_latest_run() -> None:
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_general_embeddings as builder
+
+    comparison = _json("general_comparison.json")
+    ensemble = comparison["built_ensemble_templates"]["top1_256"]
+    single = comparison["built_single_templates"]["top1_256"]
+    words = {5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+    assert f"with a {words[len(builder.ENSEMBLE_TEMPLATES)]} template ensemble" in README
+    direction = "slightly lower" if ensemble < single else "slightly higher"
+    assert f"the ensemble scored {direction} ({ensemble:,} vs {single:,} for 256 label Top 1)" in README
