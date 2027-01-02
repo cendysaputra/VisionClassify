@@ -61,6 +61,8 @@ warn_redundant_casts = true
 warn_return_any = true
 # Generic types name their contents (dict[str, Any], not dict).
 disallow_any_generics = true
+# Code that can never run is usually a wrong type or a wrong condition.
+warn_unreachable = true
 
 [[tool.mypy.overrides]]
 # onnxruntime ships no type information; classify.OnnxSession types what is used.
