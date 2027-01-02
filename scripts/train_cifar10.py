@@ -22,7 +22,6 @@ import pickle
 import random
 import sys
 import tarfile
-import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,6 +32,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from classify import CLASS_NAMES, MODEL_FILENAME, MODEL_INPUT_SIZE
+
+sys.path.insert(0, str(ROOT / "scripts"))
+# Same stall-safe download as the evaluation scripts.
+from eval_cifar_test import download
 
 CIFAR10_URL = "https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz"
 CIFAR10_MD5 = "c58f30108f718f92721af3b95e74349a"
@@ -61,7 +64,7 @@ def ensure_cifar10_train_batches(root: Path) -> Path:
     archive = root / "cifar-10-python.tar.gz"
     if not archive.is_file():
         print(f"Downloading CIFAR-10 from {CIFAR10_URL}")
-        urllib.request.urlretrieve(CIFAR10_URL, archive)
+        download(CIFAR10_URL, archive)
     actual_md5 = _hash_file(archive, "md5")
     if actual_md5 != CIFAR10_MD5:
         # Delete it, as the eval scripts do, so the next run downloads it again

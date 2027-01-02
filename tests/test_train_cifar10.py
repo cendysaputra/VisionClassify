@@ -85,7 +85,7 @@ def test_a_train_archive_with_the_wrong_checksum_is_deleted(tmp_path: Path, monk
     def no_download(*args: object, **kwargs: object) -> Never:
         raise AssertionError("must not download")
 
-    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", no_download)
+    monkeypatch.setattr(train_cifar10, "download", no_download)
     with pytest.raises(RuntimeError, match="MD5 mismatch"):
         train_cifar10.ensure_cifar10_train_batches(tmp_path)
     # Kept, the broken file would make every later run fail the same way.
@@ -124,7 +124,7 @@ def test_extracted_train_batches_are_reused_offline(tmp_path: Path, monkeypatch:
     def no_download(*args: object, **kwargs: object) -> Never:
         raise AssertionError("must not download")
 
-    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", no_download)
+    monkeypatch.setattr(train_cifar10, "download", no_download)
     # No archive and no test_batch: the five training batches are all it needs.
     assert train_cifar10.ensure_cifar10_train_batches(tmp_path) == tmp_path / "cifar-10-batches-py"
     assert not (tmp_path / "cifar-10-python.tar.gz").exists()
@@ -150,7 +150,7 @@ def test_a_missing_train_archive_is_downloaded_checked_and_extracted(
         calls.append(url)
         Path(target).write_bytes(payload)
 
-    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", fake_download)
+    monkeypatch.setattr(train_cifar10, "download", fake_download)
     monkeypatch.setattr(train_cifar10, "CIFAR10_MD5", hashlib.md5(payload).hexdigest())
     data = tmp_path / "data"
     folder = train_cifar10.ensure_cifar10_train_batches(data)
@@ -173,7 +173,7 @@ def test_a_kept_archive_is_extracted_again_without_downloading(
     def no_download(*args: object, **kwargs: object) -> Never:
         raise AssertionError("must not download")
 
-    monkeypatch.setattr(train_cifar10.urllib.request, "urlretrieve", no_download)
+    monkeypatch.setattr(train_cifar10, "download", no_download)
     monkeypatch.setattr(train_cifar10, "CIFAR10_MD5", hashlib.md5(payload).hexdigest())
     folder = train_cifar10.ensure_cifar10_train_batches(data)
     assert all((folder / name).is_file() for name in train_cifar10.TRAIN_BATCH_FILES)
