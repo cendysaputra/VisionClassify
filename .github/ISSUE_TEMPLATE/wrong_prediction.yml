@@ -6,8 +6,8 @@ body:
     attributes:
       label: Mode
       options:
-        - CIFAR 10
-        - General
+        - CIFAR-10
+        - Umum (General)
     validations:
       required: true
   - type: textarea
