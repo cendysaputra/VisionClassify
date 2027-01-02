@@ -56,6 +56,9 @@ warn_unused_ignores = true
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
 warn_redundant_casts = true
+# numpy and json often type results as Any; a function declared to return an
+# array or a dict must really return one.
+warn_return_any = true
 
 [[tool.mypy.overrides]]
 # onnxruntime ships no type information; classify.OnnxSession types what is used.
