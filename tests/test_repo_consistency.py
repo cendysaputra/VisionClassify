@@ -238,3 +238,11 @@ def test_architecture_numbers_match_the_code() -> None:
     assert f"the {classify.LOW_CONFIDENCE_THRESHOLD} low confidence threshold" in architecture
     assert f"The {len(general_labels.LABELS)} labels" in architecture
     assert f"center square, {classify.MODEL_INPUT_SIZE} px" in architecture
+
+
+def test_documented_coverage_floor_matches_pyproject() -> None:
+    import tomllib
+
+    floor = tomllib.loads(_read("pyproject.toml"))["tool"]["coverage"]["report"]["fail_under"]
+    assert f"fails below {floor}%" in _read("README.md")
+    assert f"(fails below {floor}%)" in _read("CONTRIBUTING.md")
