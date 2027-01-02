@@ -78,12 +78,20 @@ class OnnxSession(Protocol):
 
 @dataclass(frozen=True)
 class RankedClass:
+    """One label with its probability, as shown in a result bar."""
+
     label: str
     probability: float
 
 
 @dataclass(frozen=True)
 class Prediction:
+    """A result for one image, shared by both modes and scripts/predict.py.
+
+    `label` and `confidence` repeat the first entry of `ranking`, which holds every label
+    in descending probability. `low_confidence` is each mode's own "unsure" rule.
+    """
+
     label: str
     confidence: float
     low_confidence: bool
@@ -91,6 +99,7 @@ class Prediction:
 
 
 def model_path(base_dir: Path | None = None) -> Path:
+    """The CIFAR-10 ONNX file, next to this module unless base_dir is given."""
     root = Path(__file__).resolve().parent if base_dir is None else Path(base_dir)
     return root / MODEL_FILENAME
 
@@ -305,11 +314,13 @@ class CifarBackend:
         self._output_name = session.get_outputs()[0].name
 
     def predict_logits(self, batch: np.ndarray) -> np.ndarray:
+        """Raw model outputs for an (N, 3, 224, 224) batch; evaluation uses this directly."""
         with self._lock:
             output = self._session.run([self._output_name], {self._input_name: batch})[0]
         return np.asarray(output, dtype=np.float32)
 
     def predict(self, image: Image.Image, policy: str = TTA_POLICY) -> Prediction:
+        """Classify one decoded image with the app's preprocessing and test-time policy."""
         batch = preprocess(image)
         logits = self.predict_logits(tta_views(batch, policy))
         probs = softmax(logits)
