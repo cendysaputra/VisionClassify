@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import pickle
+import shutil
 import sys
 import tarfile
 import urllib.request
@@ -45,6 +46,23 @@ CIFAR_URL = "https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz"
 CIFAR_MD5 = "c58f30108f718f92721af3b95e74349a"
 
 
+# urlretrieve has no timeout, so a stalled server (cs.toronto.edu has stalled for over
+# 30 minutes, see process-gif.yml) hung the script forever.
+DOWNLOAD_TIMEOUT = 60
+
+
+def download(url: str, dest: Path) -> None:
+    """Save url to dest through a .part file, giving up when the server stops sending."""
+    partial = dest.with_name(dest.name + ".part")
+    request = urllib.request.Request(url, headers={"User-Agent": "VisionClassify/1.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response, partial.open("wb") as handle:
+            shutil.copyfileobj(response, handle, 1 << 20)
+        partial.replace(dest)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def ensure_test_batch(root: Path) -> Path:
     """Path of test_batch under root, downloading and extracting the checked archive if needed."""
     folder = root / "cifar-10-batches-py"
@@ -55,7 +73,7 @@ def ensure_test_batch(root: Path) -> Path:
     archive = root / "cifar-10-python.tar.gz"
     if not archive.is_file():
         print(f"Downloading CIFAR-10 from {CIFAR_URL}")
-        urllib.request.urlretrieve(CIFAR_URL, archive)
+        download(CIFAR_URL, archive)
     actual_md5 = file_digest(archive, "md5")
     if actual_md5 != CIFAR_MD5:
         archive.unlink()

@@ -119,7 +119,7 @@ def test_ensure_test_batch_uses_an_extracted_batch_without_downloading(
     folder = tmp_path / "cifar-10-batches-py"
     folder.mkdir()
     (folder / "test_batch").write_bytes(b"ada")
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     assert evaluator.ensure_test_batch(tmp_path) == folder / "test_batch"
 
 
@@ -127,7 +127,7 @@ def test_ensure_test_batch_deletes_an_archive_with_the_wrong_checksum(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     archive = _archive(tmp_path / "cifar-10-python.tar.gz", {"cifar-10-batches-py/test_batch": b"palsu"})
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     with pytest.raises(RuntimeError, match="MD5 mismatch"):
         evaluator.ensure_test_batch(tmp_path)
     # A corrupt download must not block the next run.
@@ -140,7 +140,7 @@ def test_load_test_extracts_a_verified_archive(tmp_path: Path, monkeypatch: pyte
         {"cifar-10-batches-py/test_batch": _test_batch_bytes(10000)},
     )
     monkeypatch.setattr(evaluator, "CIFAR_MD5", evaluator.file_digest(archive, "md5"))
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     images, labels = evaluator.load_test(tmp_path)
     assert images.shape == (10000, 32, 32, 3)
     assert labels[:12].tolist() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1]
@@ -156,11 +156,11 @@ def test_ensure_test_batch_downloads_a_missing_archive_once(tmp_path: Path, monk
 
     root = tmp_path / "data"
     monkeypatch.setattr(evaluator, "CIFAR_MD5", evaluator.file_digest(source, "md5"))
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", fake_download)
+    monkeypatch.setattr(evaluator, "download", fake_download)
     assert evaluator.ensure_test_batch(root) == root / "cifar-10-batches-py" / "test_batch"
     assert calls == [(evaluator.CIFAR_URL, root / "cifar-10-python.tar.gz")]
     # The extracted batch is reused, so a second run does not download again.
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     evaluator.ensure_test_batch(root)
 
 
@@ -169,7 +169,7 @@ def test_ensure_test_batch_reports_an_archive_without_the_test_batch(
 ) -> None:
     archive = _archive(tmp_path / "cifar-10-python.tar.gz", {"cifar-10-batches-py/data_batch_1": b"latih"})
     monkeypatch.setattr(evaluator, "CIFAR_MD5", evaluator.file_digest(archive, "md5"))
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     with pytest.raises(FileNotFoundError, match="test_batch"):
         evaluator.ensure_test_batch(tmp_path)
 
@@ -363,8 +363,47 @@ def test_committed_metrics_have_the_fields_the_eval_writes(
 def test_main_refuses_an_unknown_policy_before_loading_anything(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     monkeypatch.setattr(sys, "argv", ["eval_cifar_test.py", "--policies", "cermin"])
     with pytest.raises(SystemExit):
         evaluator.main()
     assert "invalid choice: 'cermin'" in capsys.readouterr().err
+
+
+class _Response(io.BytesIO):
+    def __enter__(self) -> _Response:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+def test_download_saves_through_a_part_file_with_a_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    def urlopen(request: object, timeout: float) -> _Response:
+        seen["timeout"] = timeout
+        return _Response(b"isi arsip")
+
+    monkeypatch.setattr(evaluator.urllib.request, "urlopen", urlopen)
+    dest = tmp_path / "arsip.tar.gz"
+    evaluator.download("https://example.invalid/arsip.tar.gz", dest)
+    assert dest.read_bytes() == b"isi arsip"
+    assert seen["timeout"] == evaluator.DOWNLOAD_TIMEOUT
+    assert not (tmp_path / "arsip.tar.gz.part").exists()
+
+
+def test_download_leaves_nothing_behind_when_the_connection_stalls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _Stalled(_Response):
+        def read(self, size: int | None = -1) -> bytes:
+            raise TimeoutError("timed out")
+
+    monkeypatch.setattr(evaluator.urllib.request, "urlopen", lambda request, timeout: _Stalled())
+    dest = tmp_path / "arsip.tar.gz"
+    with pytest.raises(TimeoutError):
+        evaluator.download("https://example.invalid/arsip.tar.gz", dest)
+    assert list(tmp_path.iterdir()) == []
