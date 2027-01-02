@@ -38,6 +38,14 @@ jobs:
         with:
           python-version: "3.11"
 
+      # The CLIP vision model (307 MB), text model and tokenizer are pinned by SHA-256; a
+      # file only lands in .model-cache after passing that check, so the cache holds
+      # verified copies (the text model and tokenizer are re-hashed on every use).
+      - uses: actions/cache@v6
+        with:
+          path: .model-cache
+          key: clip-vit-l14-${{ hashFiles('general.py', 'scripts/build_general_embeddings.py') }}
+
       - name: Install dependencies
         # tokenizers: the version the last passing run used
         run: pip install onnxruntime==1.32.0 numpy==2.4.6 pillow==13.0.0 tokenizers==0.23.3 pytest==9.2.0
