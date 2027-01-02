@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import streamlit as st
-from PIL import Image
 
 from classify import (
     CLASS_NAMES,
@@ -24,6 +23,7 @@ from model_usage import ModelUsage
 from ui import cifar_unsure_html, general_unsure_html, ranking_html, result_card_html
 
 if TYPE_CHECKING:
+    from PIL import Image
     from streamlit.runtime.uploaded_file_manager import UploadedFile
 
     import general

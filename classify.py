@@ -9,13 +9,15 @@ from __future__ import annotations
 import io
 import os
 import threading
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, Any, Protocol
+from typing import IO, TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 CLASS_NAMES: tuple[str, ...] = (
     "Airplane",

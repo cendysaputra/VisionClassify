@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
 from html import escape
+from typing import TYPE_CHECKING
 
-from classify import RankedClass
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from classify import RankedClass
 
 
 def probability_bar_html(label: str, probability: float) -> str:
