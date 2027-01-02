@@ -3,10 +3,8 @@ from __future__ import annotations
 import io
 import sys
 import types
-from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Never
+from typing import TYPE_CHECKING, Any, Never
 
 import numpy as np
 import pytest
@@ -22,6 +20,10 @@ from general import (
     score_embeddings,
 )
 from general_labels import LABELS, NULL_PROMPTS, SPECIAL_PROMPTS, GeneralLabel, label_by_id, prompt_texts
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def _label(key: str) -> GeneralLabel:

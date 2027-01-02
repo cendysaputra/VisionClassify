@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 from PIL import Image
 
 import general
-from classify import Prediction
+
+if TYPE_CHECKING:
+    from classify import Prediction
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("GENERAL_LIVE") != "1",

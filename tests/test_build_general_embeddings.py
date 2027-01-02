@@ -5,8 +5,8 @@ from __future__ import annotations
 import hashlib
 import io
 import sys
-import urllib.request
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build_general_embeddings as builder
 
 from general_labels import LABELS, prompt_texts
+
+if TYPE_CHECKING:
+    import urllib.request
 
 
 def _label(key: str) -> builder.GeneralLabel:
