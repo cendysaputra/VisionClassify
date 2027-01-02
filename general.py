@@ -342,6 +342,7 @@ class GeneralBackend:
         return row
 
     def predict(self, image: Image.Image) -> Prediction:
+        """Embed one photo and rank all 256 labels (see score_embeddings)."""
         return score_embeddings(
             self.embed_image(image),
             self.prompt_embeds,
@@ -358,6 +359,7 @@ class _FixedBackend:
         self.cache_id = cache_id
 
     def predict(self, image: Image.Image) -> Prediction:
+        """The fixed answer, whatever the image."""
         return self._prediction
 
 

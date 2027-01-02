@@ -11,6 +11,13 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class GeneralLabel:
+    """One General mode label.
+
+    `key` identifies it in the embedding pack and in CIFAR-100 matching, `name_en` goes
+    into the default prompt, `name_id` is what the app shows, and `prompts` replaces the
+    default prompt when set.
+    """
+
     key: str
     name_en: str
     name_id: str
