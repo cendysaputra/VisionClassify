@@ -160,7 +160,7 @@ python scripts/predict.py --top 3 photos/           # every JPG/PNG/WEBP in a fo
 python scripts/predict.py --mode umum --json cat.jpg  # General mode, JSON output
 ```
 
-Files are decoded exactly like uploads. Hidden files in a folder (such as the `._photo.jpg` files macOS leaves behind) are skipped. Unreadable files are reported on stderr and make the command exit with status 1; the other files are still classified.
+Files are decoded exactly like uploads. Hidden files in a folder (such as the `._photo.jpg` files macOS leaves behind) are skipped. Unreadable files are reported on stderr and make the command exit with status 1; the other files are still classified. If the model itself cannot be loaded (for example the Umum download fails), the reason is printed and the exit status is 2.
 
 ## Contributing
 

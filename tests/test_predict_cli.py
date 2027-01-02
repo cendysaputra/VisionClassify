@@ -1,6 +1,7 @@
 import io
 import sys
 from pathlib import Path
+from typing import Never
 
 import pytest
 from PIL import Image
@@ -243,3 +244,16 @@ def test_files_are_decoded_from_the_open_file_not_read_whole(
     monkeypatch.setattr(Path, "read_bytes", no_read_bytes)
     assert predict.main([str(photo)]) == 0
     assert backend.sizes == [(40, 30)]
+
+
+def test_a_model_that_fails_to_load_prints_its_message_not_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import general
+
+    def offline(mode: str) -> Never:
+        raise general.GeneralModelError("Model umum tidak dapat diunduh.")
+
+    monkeypatch.setattr(predict, "load_backend", offline)
+    assert predict.main(["--mode", "umum", str(_png(tmp_path / "foto.png"))]) == 2
+    assert "Model tidak dapat dimuat: Model umum tidak dapat diunduh." in capsys.readouterr().err

@@ -139,14 +139,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Classify every given file; exit status 1 if any file could not be read, else 0."""
+    """Classify every given file; exit status 2 if the model failed to load, 1 if any file could not be read, else 0."""
     parser = build_parser()
     args = parser.parse_args(argv)
     paths = expand_paths(args.images)
     if not paths:
         # Checked before loading a model, which can mean a 307 MB download in umum mode.
         parser.error("tidak ada berkas JPG, PNG, atau WEBP yang ditemukan")
-    backend = load_backend(args.mode)
+    try:
+        backend = load_backend(args.mode)
+    except RuntimeError as exc:
+        # general.GeneralModelError (no connection, a broken download, a missing label
+        # file) carries an Indonesian message; print it instead of a traceback.
+        print(f"Model tidak dapat dimuat: {exc}", file=sys.stderr)
+        return 2
     records: list[PredictionRecord] = []
     failed = 0
     for path in paths:
