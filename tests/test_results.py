@@ -120,3 +120,19 @@ def test_general_metrics_describe_the_pinned_clip_weights() -> None:
     # The pinned revision must appear in the download URL, not a moving branch.
     assert provenance["source_revision"] in general.VISION_URL
     assert metrics["total_labels"] == len(LABELS)
+
+
+def test_label_embedding_builder_uses_the_recorded_text_model() -> None:
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_general_embeddings as builder
+
+    provenance = json.loads((ROOT / "results/provenance/general_model.json").read_text(encoding="utf-8"))
+    # Text and vision encoders must come from the same pinned revision, or the label
+    # embeddings would not live in the same space as the image embeddings.
+    assert provenance["source_revision"] in builder.TEXT_URL
+    assert provenance["text_url"] == builder.TEXT_URL
+    assert provenance["text_sha256"] == builder.TEXT_SHA256
+    assert provenance["tokenizer_url"] == builder.TOKENIZER_URL
+    assert provenance["tokenizer_sha256"] == builder.TOKENIZER_SHA256
