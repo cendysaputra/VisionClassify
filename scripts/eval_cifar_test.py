@@ -17,7 +17,6 @@ import argparse
 import hashlib
 import json
 import pickle
-import shutil
 import sys
 import tarfile
 import urllib.request
@@ -49,15 +48,23 @@ CIFAR_MD5 = "c58f30108f718f92721af3b95e74349a"
 # urlretrieve has no timeout, so a stalled server (cs.toronto.edu has stalled for over
 # 30 minutes, see process-gif.yml) hung the script forever.
 DOWNLOAD_TIMEOUT = 60
+# Both CIFAR archives are about 170 MB; a wrong or endless response is cut off here
+# instead of filling the disk before the MD5 check runs.
+DOWNLOAD_MAX_BYTES = 256 * 1024 * 1024
 
 
-def download(url: str, dest: Path) -> None:
+def download(url: str, dest: Path, max_bytes: int = DOWNLOAD_MAX_BYTES) -> None:
     """Save url to dest through a .part file, giving up when the server stops sending."""
     partial = dest.with_name(dest.name + ".part")
     request = urllib.request.Request(url, headers={"User-Agent": "VisionClassify/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response, partial.open("wb") as handle:
-            shutil.copyfileobj(response, handle, 1 << 20)
+            written = 0
+            while chunk := response.read(1 << 20):
+                written += len(chunk)
+                if written > max_bytes:
+                    raise RuntimeError(f"{url} sent more than {max_bytes} bytes; download stopped")
+                handle.write(chunk)
         partial.replace(dest)
     finally:
         partial.unlink(missing_ok=True)

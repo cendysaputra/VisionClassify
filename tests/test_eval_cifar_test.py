@@ -407,3 +407,11 @@ def test_download_leaves_nothing_behind_when_the_connection_stalls(
     with pytest.raises(TimeoutError):
         evaluator.download("https://example.invalid/arsip.tar.gz", dest)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_download_stops_a_response_larger_than_the_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(evaluator.urllib.request, "urlopen", lambda request, timeout: _Response(b"x" * 11))
+    dest = tmp_path / "arsip.tar.gz"
+    with pytest.raises(RuntimeError, match="more than 10 bytes"):
+        evaluator.download("https://example.invalid/arsip.tar.gz", dest, max_bytes=10)
+    assert list(tmp_path.iterdir()) == []
