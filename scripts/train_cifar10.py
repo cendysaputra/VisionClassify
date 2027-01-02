@@ -369,21 +369,36 @@ def train_and_export(args: argparse.Namespace) -> None:
 def main() -> None:
     """Parse the options and train; see the module docstring for the test-set rule."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data-dir", default=str(ROOT / "data"))
-    parser.add_argument("--output", default=str(ROOT / MODEL_FILENAME))
+    parser.add_argument(
+        "--data-dir", default=str(ROOT / "data"), help="Where the CIFAR-10 archive is downloaded and extracted."
+    )
+    parser.add_argument(
+        "--output",
+        default=str(ROOT / MODEL_FILENAME),
+        help=f"Exported INT8 ONNX model (default: {MODEL_FILENAME}, which replaces the app's model).",
+    )
     parser.add_argument(
         "--provenance-out",
         default=str(ROOT / "results" / "provenance" / "train_run.json"),
+        help="JSON record of the data, base model and settings of this run.",
     )
-    parser.add_argument("--val-size", type=int, default=5000)
-    parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--lr", type=float, default=5e-5)
-    parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--label-smoothing", type=float, default=0.05)
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--num-workers", type=int, default=2)
-    parser.add_argument("--device", default=None)
+    parser.add_argument(
+        "--val-size", type=int, default=5000, help="Training images held out for checkpoint selection."
+    )
+    parser.add_argument("--epochs", type=int, default=5, help="Passes over the training split.")
+    parser.add_argument(
+        "--batch-size", type=int, default=64, help="Training images per step (validation uses twice this)."
+    )
+    parser.add_argument("--lr", type=float, default=5e-5, help="Peak learning rate.")
+    parser.add_argument("--weight-decay", type=float, default=0.01, help="Optimizer weight decay.")
+    parser.add_argument(
+        "--label-smoothing", type=float, default=0.05, help="Label smoothing of the cross-entropy loss."
+    )
+    parser.add_argument("--seed", type=int, default=42, help="Seed for the split, shuffling and initialisation.")
+    parser.add_argument("--num-workers", type=int, default=2, help="Data loader worker processes.")
+    parser.add_argument(
+        "--device", default=None, help="Torch device, for example cuda or cpu (default: cuda if available)."
+    )
     args = parser.parse_args()
     train_and_export(args)
 
