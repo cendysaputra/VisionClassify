@@ -248,9 +248,7 @@ def main() -> None:
             [general.preprocess_general(Image.fromarray(img)) for img in chunk],
             axis=0,
         )
-        embs = general._unit_rows(
-            backend._session.run(["image_embeds"], {backend._input_name: batch})[0]
-        )
+        embs = general._unit_rows(backend.embed_batch(batch))
         embed_chunks.append(embs)
         done = min(start + args.batch_size, total)
         if done % 320 < args.batch_size or done == total:

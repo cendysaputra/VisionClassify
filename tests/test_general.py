@@ -237,6 +237,16 @@ def test_general_backend_reports_runtime_errors_in_indonesian() -> None:
         backend.predict(Image.new("RGB", (64, 64)))
 
 
+def test_embed_batch_returns_one_row_per_image() -> None:
+    rows = np.arange(2 * general.EMBED_DIM, dtype=np.float32).reshape(2, 1, general.EMBED_DIM)
+    session = _Session(output=rows)
+    backend = general.GeneralBackend(session, _pack())
+    batch = np.zeros((2, 3, general.INPUT_SIZE, general.INPUT_SIZE), dtype=np.float32)
+    embeds = backend.embed_batch(batch)
+    assert embeds.shape == (2, general.EMBED_DIM)
+    np.testing.assert_array_equal(embeds[1], rows[1, 0])
+
+
 class _FakeResponse(io.BytesIO):
     """Stands in for urlopen's response; BytesIO already works as a context manager."""
 

@@ -327,14 +327,19 @@ class GeneralBackend:
         self.null_embeds = pack["null_embeddings"]
         self.cache_id = cache_id
 
-    def embed_image(self, image: Image.Image) -> np.ndarray:
-        batch = preprocess_general(image)
+    def embed_batch(self, batch: np.ndarray) -> np.ndarray:
+        """Raw image embeddings, one row per image of a preprocess_general batch."""
         try:
             with self._lock:
                 output = self._session.run(["image_embeds"], {self._input_name: batch})[0]
         except Exception as exc:
             raise GeneralModelError("Prediksi mode Umum gagal untuk gambar ini.") from exc
-        return np.asarray(output, dtype=np.float32).reshape(-1)
+        return np.asarray(output, dtype=np.float32).reshape(len(batch), -1)
+
+    def embed_image(self, image: Image.Image) -> np.ndarray:
+        """The embedding of one photo, preprocessed exactly as in the app."""
+        row: np.ndarray = self.embed_batch(preprocess_general(image))[0]
+        return row
 
     def predict(self, image: Image.Image) -> Prediction:
         return score_embeddings(
