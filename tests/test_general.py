@@ -157,6 +157,30 @@ def test_small_gap_is_not_sure() -> None:
     assert MIN_LABEL_GAP > 0
 
 
+def _margin_case(null_similarity: float) -> bool:
+    """low_confidence for an image that matches label 0 exactly, with a null prompt at
+    the given cosine similarity and every other label far away."""
+    count = len(LABELS)
+    width = count + 1
+    prompts = np.zeros((count, width), dtype=np.float32)
+    prompts[0, 0] = 1
+    for index in range(1, count):
+        prompts[index, index + 1] = 1  # orthogonal to the image: similarity 0
+    angle = np.arccos(null_similarity)
+    nulls = np.zeros((len(NULL_PROMPTS), width), dtype=np.float64)
+    nulls[:, 0] = np.cos(angle)
+    nulls[:, 1] = np.sin(angle)
+    image = np.zeros(width, dtype=np.float32)
+    image[0] = 1
+    return score_embeddings(image, prompts, np.arange(count), nulls.astype(np.float32)).low_confidence
+
+
+def test_null_margin_is_the_exact_boundary_for_unsure() -> None:
+    # Best label similarity is 1; unsure when it beats the null prompts by less than NULL_MARGIN.
+    assert _margin_case(1.0 - NULL_MARGIN + 0.002)
+    assert not _margin_case(1.0 - NULL_MARGIN - 0.002)
+
+
 def test_pack_rejects_mismatched_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "bad.npz"
     np.savez(
