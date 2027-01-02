@@ -582,3 +582,13 @@ def test_load_image_converts_a_cmyk_jpeg_to_rgb() -> None:
     assert green < 15
     assert blue < 15
 
+
+def test_load_image_refuses_a_truncated_jpeg_and_an_empty_file() -> None:
+    buffer = io.BytesIO()
+    Image.new("RGB", (200, 100), (10, 20, 30)).save(buffer, format="JPEG")
+    payload = buffer.getvalue()
+    with pytest.raises(ImageLoadError, match="tidak dapat dibaca"):
+        load_image(payload[: len(payload) // 2])
+    with pytest.raises(ImageLoadError, match="tidak dapat dibaca"):
+        load_image(b"")
+
