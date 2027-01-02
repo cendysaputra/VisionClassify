@@ -3,17 +3,17 @@
   "batch_size": 1,
   "previous_committed_pack": {
     "top1_256": 1113,
-    "top5_256": 1394,
-    "top1_51": 1324
+    "top5_256": 1396,
+    "top1_51": 1325
   },
   "built_single_templates": {
-    "top1_256": 1112,
-    "top5_256": 1397,
-    "top1_51": 1323
+    "top1_256": 1111,
+    "top5_256": 1395,
+    "top1_51": 1328
   },
   "built_ensemble_templates": {
-    "top1_256": 1104,
-    "top5_256": 1382,
-    "top1_51": 1324
+    "top1_256": 1101,
+    "top5_256": 1391,
+    "top1_51": 1326
   }
 }
