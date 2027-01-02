@@ -140,7 +140,8 @@ def _unit(vectors: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(vectors, axis=-1, keepdims=True)
     if np.any(norms < 1e-6):
         raise SystemExit("Empty text embedding")
-    return vectors / norms
+    unit: np.ndarray = vectors / norms
+    return unit
 
 
 def _embed(session: TextSession, tokenizer: TextTokenizer, prompts: list[str], batch: int = 64) -> np.ndarray:
