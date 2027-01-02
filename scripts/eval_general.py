@@ -20,7 +20,6 @@ import json
 import pickle
 import sys
 import tarfile
-import urllib.request
 from pathlib import Path
 from typing import TypedDict
 
@@ -32,6 +31,10 @@ sys.path.insert(0, str(ROOT))
 
 import general
 from general_labels import LABELS
+
+sys.path.insert(0, str(ROOT / "scripts"))
+# Same stall-safe download as the CIFAR-10 evaluation.
+from eval_cifar_test import download
 
 CIFAR100_URL = "https://www.cs.toronto.edu/~kriz/cifar-100-python.tar.gz"
 # Published checksum of the archive above.
@@ -68,7 +71,7 @@ def ensure_cifar100(root: Path) -> Path:
     if not archive.is_file():
         # About 160 MB; say so, or the run looks stuck before the first score line.
         print(f"Downloading CIFAR-100 from {CIFAR100_URL}", flush=True)
-        urllib.request.urlretrieve(CIFAR100_URL, archive)
+        download(CIFAR100_URL, archive)
     actual_md5 = _md5(archive)
     if actual_md5 != CIFAR100_MD5:
         archive.unlink()

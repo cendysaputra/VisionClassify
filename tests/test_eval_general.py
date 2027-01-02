@@ -101,7 +101,7 @@ def test_ensure_cifar100_deletes_an_archive_with_the_wrong_checksum(
 ) -> None:
     archive = tmp_path / "cifar-100-python.tar.gz"
     archive.write_bytes(b"bukan arsip")
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     with pytest.raises(RuntimeError, match="MD5 mismatch"):
         evaluator.ensure_cifar100(tmp_path)
     assert not archive.exists()
@@ -109,7 +109,7 @@ def test_ensure_cifar100_deletes_an_archive_with_the_wrong_checksum(
 
 def test_ensure_cifar100_reuses_an_extracted_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     folder = _cifar100_folder(tmp_path, ["apple"], [0])
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     assert evaluator.ensure_cifar100(tmp_path) == folder
 
 
@@ -132,7 +132,7 @@ def test_ensure_cifar100_downloads_checks_and_extracts(
 
     root = tmp_path / "data"
     monkeypatch.setattr(evaluator, "CIFAR100_MD5", evaluator._md5(source))
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", fake_download)
+    monkeypatch.setattr(evaluator, "download", fake_download)
     folder = evaluator.ensure_cifar100(root)
     assert "Downloading CIFAR-100" in capsys.readouterr().out
     assert folder == root / "cifar-100-python"
@@ -382,6 +382,6 @@ def test_ensure_cifar100_reports_an_archive_without_the_test_file(
         info.size = 4
         tar.addfile(info, io.BytesIO(b"meta"))
     monkeypatch.setattr(evaluator, "CIFAR100_MD5", evaluator._md5(archive))
-    monkeypatch.setattr(evaluator.urllib.request, "urlretrieve", _no_download)
+    monkeypatch.setattr(evaluator, "download", _no_download)
     with pytest.raises(FileNotFoundError, match="test"):
         evaluator.ensure_cifar100(tmp_path)
