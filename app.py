@@ -105,7 +105,9 @@ def selected_mode() -> str:
     A list (what segmented_control returns in multi-select mode) or any value other than
     the two modes is handled defensively, so a change in Streamlit cannot crash the page.
     """
-    raw = st.segmented_control(
+    # Typed as object on purpose: Streamlit's stubs promise a str here, and the checks
+    # below exist for when the widget hands back something else.
+    raw: object = st.segmented_control(
         "Mode klasifikasi",
         options=[MODE_CIFAR, MODE_UMUM],
         default=MODE_CIFAR,
