@@ -11,6 +11,7 @@ import pytest
 from PIL import Image
 
 import general
+from classify import load_image
 
 if TYPE_CHECKING:
     from classify import Prediction
@@ -31,8 +32,9 @@ def backend() -> LiveBackend:
 
 
 def _predict(backend: LiveBackend, name: str) -> Prediction:
-    with Image.open(FIXTURES / name) as image:
-        return backend.predict(image.convert("RGB"))
+    # The app's decoder, so the photos reach the model the way an upload does.
+    with (FIXTURES / name).open("rb") as handle:
+        return backend.predict(load_image(handle))
 
 
 def test_person_photo_is_a_person(backend: LiveBackend) -> None:
