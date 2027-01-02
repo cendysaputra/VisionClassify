@@ -231,7 +231,8 @@ def softmax(logits: np.ndarray) -> np.ndarray:
         raise ValueError("Model mengembalikan nilai yang tidak valid.")
     shifted = values - np.max(values, axis=-1, keepdims=True)
     exponents = np.exp(shifted)
-    return exponents / np.sum(exponents, axis=-1, keepdims=True)
+    probabilities: np.ndarray = exponents / np.sum(exponents, axis=-1, keepdims=True)
+    return probabilities
 
 
 def average_probabilities(views: np.ndarray) -> np.ndarray:
@@ -244,7 +245,8 @@ def average_probabilities(views: np.ndarray) -> np.ndarray:
         )
     if not np.all(np.isfinite(rows)):
         raise ValueError("Probabilitas berisi nilai yang tidak valid.")
-    return rows.mean(axis=0)
+    averaged: np.ndarray = rows.mean(axis=0)
+    return averaged
 
 
 def class_probabilities(output: np.ndarray) -> np.ndarray:
