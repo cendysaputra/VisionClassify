@@ -15,8 +15,9 @@ asks for a private way to send it, and the maintainer will reply there.
   WEBP is reduced right after decoding, before any further copy is made. Streamlit
   caps uploads at 5 MB (`.streamlit/config.toml`).
 - **The CIFAR 10 model** ships in the repository. Its SHA-256 is recorded in
-  `results/model_sha256.txt`, and the Verify model accuracy workflow fails when it changes
-  without new results.
+  `results/model_sha256.txt`, and the Tests workflow fails when the file no longer matches it
+  (`tests/test_results.py`); only a Verify model accuracy run records a new checksum, together
+  with the accuracy it measured.
 - **The CLIP model** for General mode is downloaded from Hugging Face at a pinned revision. The
   app checks its SHA-256 (`general.VISION_SHA256`) before loading it and deletes a partial or
   mismatched download. After a file passes, its size and modification time are written next to
