@@ -366,7 +366,7 @@ def _mock_backend(kind: str) -> _FixedBackend:
             RankedClass("Mouse komputer", 0.02),
             RankedClass("Semut", 0.02),
         )
-        return _FixedBackend(Prediction("Komputer", 0.08, True, ranking), "mock-unsure")
+        return _FixedBackend(Prediction("Komputer", 0.08, low_confidence=True, ranking=ranking), "mock-unsure")
     if kind == "sure":
         ranking = (
             RankedClass("Rumah", 0.53),
@@ -375,7 +375,7 @@ def _mock_backend(kind: str) -> _FixedBackend:
             RankedClass("Lumbung", 0.04),
             RankedClass("Desa", 0.02),
         )
-        return _FixedBackend(Prediction("Rumah", 0.53, False, ranking), "mock-sure")
+        return _FixedBackend(Prediction("Rumah", 0.53, low_confidence=False, ranking=ranking), "mock-sure")
     raise GeneralModelError("Mode uji model umum tidak dikenal.")
 
 
