@@ -28,7 +28,11 @@ LiveBackend = general.GeneralBackend | general._FixedBackend
 
 @pytest.fixture(scope="module")
 def backend() -> LiveBackend:
-    return general.load_backend()
+    loaded = general.load_backend()
+    # With GENERAL_MODEL_MOCK=unsure the noise test would pass against a fixed answer.
+    if not isinstance(loaded, general.GeneralBackend):
+        pytest.fail("GENERAL_MODEL_MOCK is set; unset it to test the real CLIP model")
+    return loaded
 
 
 def _predict(backend: LiveBackend, name: str) -> Prediction:
