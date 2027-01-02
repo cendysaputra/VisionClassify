@@ -501,6 +501,12 @@ def test_cache_dir_follows_the_environment(tmp_path: Path, monkeypatch: pytest.M
     assert general.cache_dir().name == "VisionClassify"
 
 
+def test_cache_dir_expands_a_literal_home_tilde(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("GENERAL_MODEL_CACHE", "~/model-cache")
+    assert general.cache_dir() == tmp_path / "model-cache"
+
+
 def test_vision_weights_cached_needs_a_file_of_the_full_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # The app picks "loading" or "downloading 307 MB" from this; a partial file from an
     # interrupted download must still say downloading.

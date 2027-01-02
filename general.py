@@ -59,7 +59,8 @@ def cache_dir() -> Path:
     """Where the CLIP weights are kept: $GENERAL_MODEL_CACHE, else ~/.cache/VisionClassify."""
     override = os.environ.get("GENERAL_MODEL_CACHE")
     if override:
-        return Path(override)
+        # A value set outside a shell (a hosting dashboard, a .env file) keeps "~" literally.
+        return Path(override).expanduser()
     return Path.home() / ".cache" / "VisionClassify"
 
 

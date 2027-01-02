@@ -76,7 +76,7 @@ def _cache_file(env_name: str, url: str, filename: str, expected_sha256: str | N
     override = os.environ.get(env_name)
     if override:
         return Path(override)
-    cache = Path(os.environ.get("GENERAL_MODEL_CACHE", Path.home() / ".cache" / "VisionClassify"))
+    cache = Path(os.environ.get("GENERAL_MODEL_CACHE", Path.home() / ".cache" / "VisionClassify")).expanduser()
     path = cache / filename
     if path.is_file() and (expected_sha256 is None or _sha256(path) == expected_sha256):
         return path
