@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -11,8 +12,9 @@ ROOT = Path(__file__).resolve().parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
-def _json(name: str) -> dict:
-    return json.loads((ROOT / "results" / name).read_text(encoding="utf-8"))
+def _json(name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((ROOT / "results" / name).read_text(encoding="utf-8"))
+    return data
 
 
 def _percent(value: float) -> str:
