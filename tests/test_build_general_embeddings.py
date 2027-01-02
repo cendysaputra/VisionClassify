@@ -118,10 +118,28 @@ def _serve(monkeypatch: pytest.MonkeyPatch, payload: bytes) -> list[str]:
 
 def test_cache_file_prefers_the_environment_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     local = tmp_path / "text.onnx"
+    local.write_bytes(b"model lokal")
     monkeypatch.setenv("CLIP_TEXT_ONNX", str(local))
     requested = _serve(monkeypatch, b"")
     assert builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", "0" * 64) == local
     assert requested == []
+
+
+def test_cache_file_names_the_variable_when_its_file_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLIP_TEXT_ONNX", str(tmp_path / "hilang.onnx"))
+    with pytest.raises(SystemExit, match="CLIP_TEXT_ONNX points to a missing file"):
+        builder._cache_file("CLIP_TEXT_ONNX", "https://example.invalid/t", "t.onnx", "0" * 64)
+
+
+def test_cache_file_expands_a_home_tilde_in_the_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "tokenizer.json").write_text("{}")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CLIP_TOKENIZER", "~/tokenizer.json")
+    assert builder._cache_file("CLIP_TOKENIZER", "https://example.invalid/t", "t.json") == tmp_path / "tokenizer.json"
 
 
 def test_cache_file_downloads_once_and_reuses_a_verified_copy(

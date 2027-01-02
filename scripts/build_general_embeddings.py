@@ -75,7 +75,12 @@ def _cache_file(env_name: str, url: str, filename: str, expected_sha256: str | N
     """Download once into the cache and verify SHA-256 against the pinned revision."""
     override = os.environ.get(env_name)
     if override:
-        return Path(override)
+        local = Path(override).expanduser()
+        # Fail here with the variable's name; otherwise onnxruntime or tokenizers stop
+        # later with an error that does not say which setting was wrong.
+        if not local.is_file():
+            raise SystemExit(f"{env_name} points to a missing file: {local}")
+        return local
     cache = Path(os.environ.get("GENERAL_MODEL_CACHE", Path.home() / ".cache" / "VisionClassify")).expanduser()
     path = cache / filename
     if path.is_file() and (expected_sha256 is None or _sha256(path) == expected_sha256):
