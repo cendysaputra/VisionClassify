@@ -16,13 +16,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import build_general_embeddings as builder
 
-from general_labels import LABELS, prompt_texts
+from general_labels import LABELS, NULL_PROMPTS, GeneralLabel, _article, prompt_texts
 
 if TYPE_CHECKING:
     import urllib.request
 
 
-def _label(key: str) -> builder.GeneralLabel:
+def _label(key: str) -> GeneralLabel:
     return next(label for label in LABELS if label.key == key)
 
 
@@ -48,7 +48,9 @@ def test_ensemble_averages_every_template_into_one_row() -> None:
 
 @pytest.mark.parametrize(("name", "article"), [("apple", "an"), ("car", "a"), ("Umbrella", "an")])
 def test_article_follows_the_first_letter(name: str, article: str) -> None:
-    assert builder._article(name) == article
+    assert _article(name) == article
+    # The ensemble sentences must use the same rule as the default prompts.
+    assert builder._article is _article
 
 
 class _Encoding:
@@ -212,7 +214,7 @@ def test_main_writes_a_pack_the_app_accepts(tmp_path: Path, monkeypatch: pytest.
     # The builder and general.load_embedding_pack must agree on the file format.
     pack = general.load_embedding_pack(output)
     assert pack["embeddings"].shape[1] == general.EMBED_DIM
-    assert pack["null_embeddings"].shape == (len(general.NULL_PROMPTS), general.EMBED_DIM)
+    assert pack["null_embeddings"].shape == (len(NULL_PROMPTS), general.EMBED_DIM)
     np.testing.assert_allclose(np.linalg.norm(pack["embeddings"], axis=1), 1.0, rtol=1e-5)
 
 

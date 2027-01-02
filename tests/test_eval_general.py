@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import eval_general as evaluator
 
 import general
-from general_labels import LABELS
+from general_labels import LABELS, NULL_PROMPTS
 
 KEYS = [label.key for label in LABELS]
 
@@ -176,7 +176,7 @@ def _pack(rows: np.ndarray | None = None) -> dict[str, np.ndarray]:
     return {
         "embeddings": rows,
         "label_index": np.arange(count, dtype=np.int32),
-        "null_embeddings": np.zeros((len(general.NULL_PROMPTS), general.EMBED_DIM), np.float32),
+        "null_embeddings": np.zeros((len(NULL_PROMPTS), general.EMBED_DIM), np.float32),
     }
 
 
