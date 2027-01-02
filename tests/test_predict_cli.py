@@ -23,13 +23,13 @@ class _Backend:
         return self.prediction
 
 
-def _prediction(label: str = "Kapal", confidence: float = 0.91, low: bool = False) -> Prediction:
+def _prediction(label: str = "Kapal", confidence: float = 0.91, *, low: bool = False) -> Prediction:
     ranking = (
         RankedClass(label, confidence),
         RankedClass("Truk", 0.06),
         RankedClass("Mobil", 0.03),
     )
-    return Prediction(label, confidence, low, ranking)
+    return Prediction(label, confidence, low_confidence=low, ranking=ranking)
 
 
 def _png(path: Path, size: tuple[int, int] = (40, 30)) -> Path:
@@ -184,7 +184,9 @@ def test_top_larger_than_the_ranking_lists_every_guess_once() -> None:
 
 
 def test_json_probabilities_are_rounded_to_six_digits() -> None:
-    prediction = Prediction("Kapal", 0.123456789, False, (RankedClass("Kapal", 0.123456789),))
+    prediction = Prediction(
+        "Kapal", 0.123456789, low_confidence=False, ranking=(RankedClass("Kapal", 0.123456789),)
+    )
     record = predict.prediction_record(Path("x.png"), prediction)
     assert record["probability"] == 0.123457
     assert record["top"] == [{"label": "Kapal", "probability": 0.123457}]
