@@ -8,6 +8,8 @@ Not part of the Streamlit runtime. Needs onnxruntime, tokenizers and numpy:
 The CLIP ViT-L/14 text encoder and tokenizer are downloaded from a pinned
 Hugging Face revision (the same revision as the vision encoder in general.py),
 so the output only changes when general_labels.py or this script changes.
+CLIP_TEXT_ONNX and CLIP_TOKENIZER may point to local copies instead; those are
+not checked against the pinned SHA-256, which is printed for comparison.
 
 One embedding row is written per prompt in general_labels.prompt_texts(), so
 the row layout always matches the code. With --templates ensemble, a label

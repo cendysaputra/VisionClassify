@@ -25,7 +25,9 @@ asks for a private way to send it, and the maintainer will reply there.
 - **Datasets** used by the training and evaluation scripts (CIFAR-10, CIFAR-100) are checked
   against their published MD5 and extracted with tarfile's `data` filter, which refuses
   entries that would land outside the data folder. The CLIP text model and tokenizer used to
-  build label embeddings are checked against pinned SHA-256 values.
+  build label embeddings are checked against pinned SHA-256 values, unless `CLIP_TEXT_ONNX` or
+  `CLIP_TOKENIZER` points to a local copy: that file is used as is, and the script prints its
+  SHA-256 so it can be compared by hand.
 - **Environment variables** change what the app trusts. `GENERAL_MODEL_CACHE` decides where
   the CLIP weights are read from; a file there is only used once it passed the SHA-256 check
   described above. `GENERAL_MODEL_MOCK` makes General mode answer every photo with a fixed
