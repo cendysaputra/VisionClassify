@@ -65,7 +65,6 @@ def test_probability_bar_draws_nothing_for_a_nan_probability() -> None:
     assert 'aria-valuenow="0.0"' in html
 
 
-
 def test_result_card_escapes_the_label_and_english_name() -> None:
     from ui import result_card_html
 
@@ -74,7 +73,6 @@ def test_result_card_escapes_the_label_and_english_name() -> None:
     assert "<b>" not in html
     assert '<div class="hasil-kelas">&lt;img src=x&gt;</div>' in html
     assert '<div class="hasil-en">&quot;rock&quot; &amp; &lt;b&gt;</div>' in html
-
 
 
 def test_ranking_html_escapes_the_heading_and_handles_no_entries() -> None:
@@ -86,11 +84,9 @@ def test_ranking_html_escapes_the_heading_and_handles_no_entries() -> None:
     assert html.count("<div") == html.count("</div>")
 
 
-
 def test_probability_bar_clamps_infinite_probabilities() -> None:
     assert 'style="width: 100.00%;"' in probability_bar_html("Kucing", float("inf"))
     assert 'style="width: 0.00%;"' in probability_bar_html("Kucing", float("-inf"))
-
 
 
 def test_percentages_use_two_decimals_at_both_ends() -> None:
@@ -100,7 +96,6 @@ def test_percentages_use_two_decimals_at_both_ends() -> None:
     assert "Probabilitas: 0.00%" in result_card_html("Kapal", 0.0)
     assert "(0.00%)" in general_unsure_html("Kursi", 0.0)
     assert "(12.35%)" in general_unsure_html("Kursi", 0.123456)
-
 
 
 def test_every_snippet_stays_on_one_line() -> None:

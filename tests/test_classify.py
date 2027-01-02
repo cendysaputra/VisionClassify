@@ -363,12 +363,10 @@ def test_top_indices_handles_empty_input_and_non_positive_k() -> None:
     assert top_indices(np.array([0.2, 0.8]), 5) == [1, 0]
 
 
-
 def test_tta_views_refuse_an_unknown_policy() -> None:
     batch = np.zeros((1, 3, 4, 4), dtype=np.float32)
     with pytest.raises(ValueError, match="'putar'"):
         tta_views(batch, "putar")
-
 
 
 def test_softmax_is_stable_and_works_per_row() -> None:
@@ -382,7 +380,6 @@ def test_softmax_is_stable_and_works_per_row() -> None:
         softmax(np.array([[np.inf, 0.0]]))
 
 
-
 def test_load_cifar_backend_reports_a_missing_file(tmp_path: Path) -> None:
     from classify import load_cifar_backend
 
@@ -390,7 +387,6 @@ def test_load_cifar_backend_reports_a_missing_file(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError) as error:
         load_cifar_backend(missing)
     assert error.value.args == (missing,)
-
 
 
 def test_cifar_backend_runs_one_prediction_at_a_time() -> None:
@@ -424,14 +420,12 @@ def test_cifar_backend_runs_one_prediction_at_a_time() -> None:
     assert session.most_active == 1
 
 
-
 def test_preview_leaves_the_original_untouched() -> None:
     original = Image.new("RGB", (1000, 500), (40, 50, 60))
     preview = preview_image(original, max_side=100)
     assert preview.size == (100, 50)
     assert original.size == (1000, 500)
     assert preview is not original
-
 
 
 def test_center_square_is_centred_and_detached() -> None:
@@ -447,7 +441,6 @@ def test_center_square_is_centred_and_detached() -> None:
     assert image.getpixel((1, 0)) == (255, 0, 0)
 
 
-
 def test_summarize_prediction_ranks_every_class() -> None:
     output = np.linspace(0.01, 0.1, len(CLASS_NAMES))
     output = output / output.sum()
@@ -456,7 +449,6 @@ def test_summarize_prediction_ranks_every_class() -> None:
     assert [item.label for item in summary.ranking] == list(reversed(CLASS_NAMES))
     assert probabilities == sorted(probabilities, reverse=True)
     assert sum(probabilities) == pytest.approx(1.0)
-
 
 
 def test_confidence_at_the_threshold_is_not_low() -> None:
@@ -470,14 +462,12 @@ def test_confidence_at_the_threshold_is_not_low() -> None:
     assert summarize_prediction(output).low_confidence
 
 
-
 def test_class_probabilities_accept_a_single_batch_row() -> None:
     flat = np.linspace(0.0, 1.0, len(CLASS_NAMES))
     np.testing.assert_array_equal(class_probabilities(flat[np.newaxis, :]), flat)
     np.testing.assert_array_equal(class_probabilities(flat), flat)
     with pytest.raises(ValueError, match="Model mengembalikan bentuk"):
         class_probabilities(np.vstack([flat, flat]))
-
 
 
 def test_horizontal_flip_returns_a_contiguous_copy() -> None:
@@ -488,7 +478,6 @@ def test_horizontal_flip_returns_a_contiguous_copy() -> None:
     assert not np.shares_memory(flipped, batch)
     flipped[...] = 0
     np.testing.assert_array_equal(batch, before)
-
 
 
 def test_cifar_backend_uses_the_model_tensor_names() -> None:

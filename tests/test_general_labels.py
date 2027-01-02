@@ -46,7 +46,6 @@ def test_prompts_are_sentences_and_differ_from_null_prompts() -> None:
     assert len(set(NULL_PROMPTS)) == len(NULL_PROMPTS)
 
 
-
 def test_every_custom_prompt_set_names_a_label() -> None:
     keys = {label.key for label in LABELS}
     assert set(SPECIAL_PROMPTS) <= keys
@@ -54,12 +53,10 @@ def test_every_custom_prompt_set_names_a_label() -> None:
         assert label.prompts == SPECIAL_PROMPTS.get(label.key, ())
 
 
-
 def test_label_keys_are_unique() -> None:
     keys = [label.key for label in LABELS]
     assert len(keys) == len(set(keys))
     assert all(key == key.strip() and key for key in keys)
-
 
 
 def test_no_two_labels_share_a_prompt() -> None:
@@ -71,14 +68,12 @@ def test_no_two_labels_share_a_prompt() -> None:
             assert owner.setdefault(prompt, label.key) == label.key, prompt
 
 
-
 def test_prompts_use_the_right_article() -> None:
     for label in LABELS:
         for prompt in (*prompt_texts(label), *NULL_PROMPTS):
             article, following = prompt.split(" ", 2)[:2]
             assert article in ("a", "an"), prompt
             assert article == _article(following), prompt
-
 
 
 def test_category_keys_and_titles_are_unique() -> None:
@@ -89,7 +84,6 @@ def test_category_keys_and_titles_are_unique() -> None:
     assert {label.category for label in LABELS} == set(category_keys)
 
 
-
 def test_label_by_id_finds_every_label() -> None:
     for label in LABELS:
         assert label_by_id(label.name_id) is label
@@ -97,13 +91,11 @@ def test_label_by_id_finds_every_label() -> None:
     assert label_by_id("") is None
 
 
-
 def test_labels_without_custom_prompts_get_one_default_prompt() -> None:
     plain = [label for label in LABELS if label.key not in SPECIAL_PROMPTS]
     assert plain
     for label in plain:
         assert prompt_texts(label) == (f"a photo of {_article(label.name_en)} {label.name_en}.",)
-
 
 
 def test_labels_cannot_be_changed_at_runtime() -> None:

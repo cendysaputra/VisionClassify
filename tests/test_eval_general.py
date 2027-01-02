@@ -74,7 +74,6 @@ def test_score_pack_takes_the_best_prompt_row_of_each_label() -> None:
     assert scores["top1_51"] == 1
 
 
-
 def _cifar100_folder(root: Path, names: list[str], fine_labels: list[int]) -> Path:
     folder = root / "cifar-100-python"
     folder.mkdir(parents=True)
