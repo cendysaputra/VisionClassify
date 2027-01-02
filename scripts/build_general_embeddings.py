@@ -161,9 +161,16 @@ def _embed(session: TextSession, tokenizer: TextTokenizer, prompts: list[str], b
 
 def main() -> None:
     """Embed every label's sentences and the null prompts, and write the .npz pack."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--templates", choices=("single", "ensemble"), default="single")
-    parser.add_argument("--output", default=str(OUTPUT))
+    parser = argparse.ArgumentParser(description="Rebuild the General mode label embedding pack.")
+    parser.add_argument(
+        "--templates",
+        choices=("single", "ensemble"),
+        default="single",
+        help="single: one sentence per prompt (the committed pack). ensemble: mean of ENSEMBLE_TEMPLATES.",
+    )
+    parser.add_argument(
+        "--output", default=str(OUTPUT), help="Where to write the .npz pack (default: the committed one)."
+    )
     args = parser.parse_args()
 
     import onnxruntime as ort
