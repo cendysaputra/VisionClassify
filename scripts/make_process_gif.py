@@ -102,6 +102,7 @@ def cell_map(scores: list[tuple[int, int, float]]) -> np.ndarray:
 
 
 def main() -> None:
+    """Render the README animation for one CIFAR-10 test image (--index) to --out."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--index", type=int, default=0, help="CIFAR-10 test_batch index")
     ap.add_argument("--image", help="use this image file instead of a CIFAR-10 test image (local preview)")
@@ -138,6 +139,7 @@ def main() -> None:
     cmap = plt.get_cmap("inferno")
 
     def overlay(values: np.ndarray, fade: float = 1.0) -> np.ndarray:
+        """RGBA heat map of the window scores, scaled to the input size; unseen cells stay clear."""
         scaled = np.nan_to_num((values - lo) / (hi - lo) if hi > lo else values * 0, nan=0.0)
         rgba: np.ndarray = cmap(np.kron(scaled, np.ones((STRIDE, STRIDE))))
         seen = np.kron(~np.isnan(values), np.ones((STRIDE, STRIDE)))
@@ -189,10 +191,12 @@ def main() -> None:
     bounds = np.cumsum([0, *PHASES])
 
     def set_step(k: int) -> None:
+        """Highlight step k of the four captions; earlier steps dark, later ones grey."""
         for i, t in enumerate(step_txt):
             t.set_color(ACCENT if i == k else (INK if i < k else MUTED))
 
     def update(f: int) -> list[object]:
+        """Draw frame f of the five phases (reveal, upscale, window sweep, bars, hold)."""
         if f < bounds[1]:  # reveal the 32x32 image row by row
             set_step(0)
             rows = int(32 * (f + 1) / PHASES[0])
