@@ -230,6 +230,10 @@ def main() -> None:
         help="Write results/metrics.json, the model checksum and the confusion matrix.",
     )
     args = parser.parse_args()
+    if args.batch_size < 1:
+        # predict() would quietly run one image at a time, but --write-results would then
+        # record the batch size that was asked for, not the one that was measured.
+        parser.error("--batch-size must be 1 or more")
 
     path = Path(args.model)
     policies = tuple(dict.fromkeys(args.policies))

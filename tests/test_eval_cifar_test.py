@@ -370,6 +370,17 @@ def test_main_refuses_an_unknown_policy_before_loading_anything(
     assert "invalid choice: 'cermin'" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("size", ["0", "-4"])
+def test_main_refuses_a_batch_size_below_one(
+    size: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(evaluator, "load_cifar_backend", _no_download)
+    monkeypatch.setattr(sys, "argv", ["eval_cifar_test.py", "--batch-size", size])
+    with pytest.raises(SystemExit):
+        evaluator.main()
+    assert "--batch-size must be 1 or more" in capsys.readouterr().err
+
+
 class _Response(io.BytesIO):
     def __enter__(self) -> _Response:
         return self
