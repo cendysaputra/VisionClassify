@@ -556,3 +556,14 @@ def test_load_image_falls_back_to_thumbnail_when_reduce_fails(monkeypatch: pytes
     assert max(loaded.size) == classify.DECODE_MAX_SIDE
     assert loaded.size == (1024, 512)
     assert loaded.getpixel((0, 0)) == (10, 200, 10)
+
+
+def test_load_image_turns_palette_and_one_bit_pngs_into_rgb() -> None:
+    palette = Image.new("P", (20, 10))
+    palette.putpalette([255, 0, 0] + [0, 0, 255] * 255)
+    loaded = load_image(_png_bytes(palette))
+    assert loaded.mode == "RGB"
+    assert loaded.getpixel((0, 0)) == (255, 0, 0)
+    one_bit = load_image(_png_bytes(Image.new("1", (20, 10), 1)))
+    assert one_bit.mode == "RGB"
+    assert one_bit.getpixel((0, 0)) == (255, 255, 255)
