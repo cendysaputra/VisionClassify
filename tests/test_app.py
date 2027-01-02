@@ -431,3 +431,18 @@ def test_cifar_low_confidence_result_explains_why(monkeypatch: pytest.MonkeyPatc
         assert "Airplane" in status
     finally:
         st.cache_data.clear()
+
+
+def test_umum_label_list_names_every_label(monkeypatch: pytest.MonkeyPatch) -> None:
+    import general_labels
+
+    app = _umum_app(monkeypatch, "sure")
+    try:
+        assert not app.exception
+        listed = " ".join(str(block.value) for block in app.expander[0].markdown)
+        for title, _labels in general_labels.labels_by_category():
+            assert f"**{title}**" in listed
+        missing = [label.name_id for label in general_labels.LABELS if label.name_id not in listed]
+        assert missing == []
+    finally:
+        st.cache_resource.clear()
